@@ -31,6 +31,6 @@ self.addEventListener('fetch', (e) => {
         }
         return response;
       })
-      .catch(() => caches.match(e.request).then((cached) => cached || caches.match('/index.html')))
+      .catch(() => caches.match(e.request).then((cached) => cached || caches.match(new URL('./index.html', self.registration.scope).href)))
   );
 });
