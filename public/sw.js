@@ -4,8 +4,9 @@
 //
 // Network-first: always try to fetch the latest version, and fall back to the
 // cache only when offline. Bump CACHE_NAME to clear out older caches.
+// Only this site's own files are handled. Firebase traffic passes straight through.
 
-const CACHE_NAME = 'weekflow-v2';
+const CACHE_NAME = 'weekflow-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -22,6 +23,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((response) => {
