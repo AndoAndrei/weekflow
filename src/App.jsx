@@ -2,31 +2,48 @@
 // WeekFlow
 // Author: Andrei Ando
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import DayCard from './components/DayCard';
 import AddTaskSheet from './components/AddTaskSheet';
 import FAB from './components/FAB';
 import DragContext from './components/DragContext';
 import BackupSheet from './components/BackupSheet';
 import UndoToast from './components/UndoToast';
+import AuthScreen from './components/AuthScreen';
 import useTasks from './hooks/useTasks';
 import useDarkMode from './hooks/useDarkMode';
 import { ThemeContext, light, dark } from './theme';
-import { getLastBackupMeta } from './utils/storage';
+import useAuth from './firebase/useAuth';
+import { getLastBackupMeta, loadTasks } from './utils/storage';
 import { getWeekDays, toDateKey, todayKey, weekRangeLabel } from './utils/weekUtils';
 
 const weekDays = getWeekDays();
 const BACKUP_NUDGE_KEY = 'weekflow_backup_nudge';
 
-export default function App() {
+function Planner({ user, onSignOut }) {
   const isDark = useDarkMode();
   const theme = isDark ? dark : light;
 
   const {
-    tasks, addTask, toggleTask, editTask, setComment,
+    tasks, ready, syncError,
+    addTask, toggleTask, editTask, setComment,
     deleteTask, undoDelete, pendingDeletes,
-    moveTask, restoreTasks, tasksForDay,
-  } = useTasks();
+    moveTask, restoreTasks, importLocalTasks, tasksForDay,
+  } = useTasks(user.uid);
+
+  // Offer to import tasks saved on this device before sync existed
+  const importKey = `weekflow_import_${user.uid}`;
+  const localCount = useMemo(() => loadTasks().length, []);
+  const [showImport, setShowImport] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (localCount > 0 && !localStorage.getItem(importKey)) setShowImport(true);
+  }, [ready]);
+  const finishImport = (doImport) => {
+    if (doImport) importLocalTasks();
+    localStorage.setItem(importKey, '1');
+    setShowImport(false);
+  };
 
   // Scroll to today on mount
   useEffect(() => {
@@ -43,6 +60,7 @@ export default function App() {
   const [showNudge, setShowNudge] = useState(false);
 
   useEffect(() => {
+    if (!ready) return;
     const lastNudge = localStorage.getItem(BACKUP_NUDGE_KEY);
     const today = todayKey();
     if (lastNudge === today) return;
@@ -53,7 +71,7 @@ export default function App() {
     }
     const hoursSince = (Date.now() - new Date(meta.timestamp)) / 36e5;
     if (hoursSince > 24) setShowNudge(true);
-  }, []);
+  }, [ready]);
 
   const dismissNudge = () => {
     localStorage.setItem(BACKUP_NUDGE_KEY, todayKey());
@@ -148,6 +166,26 @@ export default function App() {
 
           {/* Day cards */}
           <main className="max-w-2xl mx-auto px-4 py-4 pb-28 flex flex-col gap-3">
+            {syncError && (
+              <div className="px-4 py-2.5 rounded-2xl text-sm font-medium" style={{ backgroundColor: theme.nudgeBg, border: `1px solid ${theme.nudgeBorder}`, color: theme.nudgeText }}>
+                Cannot sync right now. Your changes are kept on screen only.
+              </div>
+            )}
+            {showImport && (
+              <div className="px-4 py-3 rounded-2xl flex items-center justify-between gap-3" style={{ backgroundColor: theme.nudgeBg, border: `1px solid ${theme.nudgeBorder}` }}>
+                <p className="text-sm font-medium" style={{ color: theme.nudgeText }}>
+                  Found {localCount} task{localCount !== 1 ? 's' : ''} on this device. Add to your account?
+                </p>
+                <div className="flex gap-2 flex-shrink-0">
+                  <button onClick={() => finishImport(false)} className="text-xs px-2 py-1 rounded-lg" style={{ color: theme.textSecondary, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }}>
+                    Skip
+                  </button>
+                  <button onClick={() => finishImport(true)} className="text-xs px-2 py-1 rounded-lg font-semibold" style={{ backgroundColor: theme.accent, color: '#000' }}>
+                    Import
+                  </button>
+                </div>
+              </div>
+            )}
             {weekDays.map((date) => {
               const key = toDateKey(date);
               return (
@@ -163,9 +201,12 @@ export default function App() {
                 />
               );
             })}
-            <p className="text-center text-xs pt-2 pb-4" style={{ color: theme.textTertiary }}>
-              WeekFlow · Tasks stay on device only
+            <p className="text-center text-xs pt-2" style={{ color: theme.textTertiary }}>
+              WeekFlow · Synced · {user.email}
             </p>
+            <button onClick={onSignOut} className="text-center text-xs pb-4" style={{ color: theme.textSecondary }}>
+              Sign out
+            </button>
           </main>
 
           <FAB onClick={() => openAddSheet(null)} />
@@ -187,4 +228,31 @@ export default function App() {
       </DragContext>
     </ThemeContext.Provider>
   );
+}
+
+export default function App() {
+  const isDark = useDarkMode();
+  const theme = isDark ? dark : light;
+  const { user, loading, busy, error, setError, signIn, signUp, logOut } = useAuth();
+
+  if (loading) {
+    return <div className="min-h-screen" style={{ backgroundColor: theme.bg }} />;
+  }
+
+  // Stay on the sign-in screen while an account is being checked or created
+  if (!user || busy) {
+    return (
+      <ThemeContext.Provider value={theme}>
+        <AuthScreen
+          busy={busy}
+          error={error}
+          setError={setError}
+          onSignIn={signIn}
+          onSignUp={signUp}
+        />
+      </ThemeContext.Provider>
+    );
+  }
+
+  return <Planner key={user.uid} user={user} onSignOut={logOut} />;
 }
