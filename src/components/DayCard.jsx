@@ -8,7 +8,7 @@ import { DragContextValue } from './DragContext';
 import { useTheme } from '../theme';
 import { isToday, isPast, dayName, toDateKey } from '../utils/weekUtils';
 
-export default function DayCard({ date, tasks, onToggle, onDelete, onEdit, onComment, onAddForDay }) {
+export default function DayCard({ date, tasks, events = [], onEventClick, onToggle, onDelete, onEdit, onComment, onAddForDay }) {
   const today = isToday(date);
   const past = isPast(date);
   const name = dayName(date);
@@ -32,7 +32,7 @@ export default function DayCard({ date, tasks, onToggle, onDelete, onEdit, onCom
     >
       <div
         className="flex items-center justify-between px-4 pt-4 pb-2"
-        style={{ borderBottom: tasks.length > 0 ? `1px solid ${theme.separator}` : 'none' }}
+        style={{ borderBottom: tasks.length + events.length > 0 ? `1px solid ${theme.separator}` : 'none' }}
       >
         <div className="flex items-center gap-2">
           <div
@@ -68,12 +68,25 @@ export default function DayCard({ date, tasks, onToggle, onDelete, onEdit, onCom
       </div>
 
       <div>
+        {events.map((ev) => (
+          <button
+            key={ev.id}
+            onClick={() => onEventClick && onEventClick(ev)}
+            className="w-full flex items-stretch gap-3 px-4 py-2.5 text-left active:opacity-60"
+          >
+            <span className="rounded-full flex-shrink-0" style={{ width: 4, minHeight: 20, backgroundColor: ev.color }} />
+            <span className="text-xs font-semibold flex-shrink-0 self-center" style={{ color: theme.textSecondary, minWidth: 44 }}>
+              {ev.allDay ? 'All day' : ev.start}
+            </span>
+            <span className="text-base truncate self-center" style={{ color: theme.textPrimary }}>{ev.title}</span>
+          </button>
+        ))}
         {tasks.length === 0 ? (
           <>
             {isDropTarget && (
               <div className="mx-4 my-2 h-0.5 rounded-full" style={{ backgroundColor: theme.accent }} />
             )}
-            {today && (
+            {today && events.length === 0 && (
               <p className="px-4 py-3 text-sm" style={{ color: theme.textTertiary }}>
                 Nothing here yet. Tap + to add something.
               </p>
