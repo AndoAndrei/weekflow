@@ -7,6 +7,19 @@ import { getWeekStart } from './weekUtils';
 export const EVENT_COLORS = ['#FF3B30', '#FF9500', '#FFD60A', '#34C759', '#0A84FF', '#AF52DE'];
 export const DEFAULT_COLOR = '#0A84FF';
 
+// Stored colours stay the same. Light mode shows slightly deeper tones.
+const LIGHT_TONES = {
+  '#FF3B30': '#D63A32',
+  '#FF9500': '#D98200',
+  '#FFD60A': '#CFA500',
+  '#34C759': '#2BA24A',
+  '#0A84FF': '#1F6FDB',
+  '#AF52DE': '#9344C2',
+};
+export const eventColor = (hex, isDark) => (isDark ? hex : LIGHT_TONES[hex] || hex);
+/** Soft background tint behind an event row */
+export const eventTint = (hex, isDark) => `${eventColor(hex, isDark)}${isDark ? '26' : '14'}`;
+
 /** "2027-06-10" -> local Date at midnight */
 export function parseKey(key) {
   const [y, m, d] = key.split('-').map(Number);
