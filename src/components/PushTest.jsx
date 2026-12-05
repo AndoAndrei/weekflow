@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 import { useTheme } from '../theme';
 
 // Paste your VAPID public key between the quotes (the "publicKey" value).
-const VAPID_PUBLIC = 'PASTE_PUBLIC_KEY_HERE';
+const VAPID_PUBLIC = 'BFPYkecWTc2Xu9IzBuSb-L2dgiIZ1GTrkcA3BfwGdAVDvHv2yeBb2HwtT6_zUa28vz5zF7CBVDt0szXNNgwVKbc';
 
 function toKey(b64) {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4);
