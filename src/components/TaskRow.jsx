@@ -100,13 +100,15 @@ export default function TaskRow({ task, onToggle, onDelete, onEdit, onComment, o
       style={{ opacity: isDragging ? 0.3 : 1, transition: 'opacity 150ms ease' }}
       data-task-id={task.id}
     >
-      {/* Swipe delete background */}
-      <div
-        className="absolute inset-y-0 right-0 flex items-center justify-end px-5"
-        style={{ backgroundColor: theme.delete, minWidth: 140 }}
-      >
-        <span className="text-white text-sm font-medium">Delete</span>
-      </div>
+      {/* Swipe delete background (only while swiping, so no red edge shows at rest) */}
+      {offsetX < 0 && (
+        <div
+          className="absolute inset-y-0 right-0 flex items-center justify-end px-5"
+          style={{ backgroundColor: theme.delete, minWidth: 140 }}
+        >
+          <span className="text-white text-sm font-medium">Delete</span>
+        </div>
+      )}
 
       {/* Main row */}
       <div
@@ -186,7 +188,7 @@ export default function TaskRow({ task, onToggle, onDelete, onEdit, onComment, o
                 <button
                   onClick={() => setEditingComment(true)}
                   className="ml-auto text-xs font-semibold"
-                  style={{ color: theme.accent }}
+                  style={{ color: theme.accentText }}
                 >
                   {task.comment ? 'Edit' : 'Add'}
                 </button>

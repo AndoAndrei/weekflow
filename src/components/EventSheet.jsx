@@ -6,7 +6,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useTheme } from '../theme';
 import useDarkMode from '../hooks/useDarkMode';
-import { EVENT_COLORS, DEFAULT_COLOR } from '../utils/calendarUtils';
+import { EVENT_COLORS, DEFAULT_COLOR, eventColor } from '../utils/calendarUtils';
 import { todayKey } from '../utils/weekUtils';
 
 function Row({ label, children }) {
@@ -187,8 +187,8 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
               aria-label={`Colour ${c}`}
               className="rounded-full flex-shrink-0"
               style={{
-                width: 32, height: 32, backgroundColor: c,
-                boxShadow: color === c ? `0 0 0 3px ${theme.bg}, 0 0 0 5px ${c}` : 'none',
+                width: 32, height: 32, backgroundColor: eventColor(c, isDark),
+                boxShadow: color === c ? `0 0 0 3px ${theme.bg}, 0 0 0 5px ${eventColor(c, isDark)}` : 'none',
               }}
             />
           ))}

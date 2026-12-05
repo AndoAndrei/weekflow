@@ -6,6 +6,7 @@ import React, { useContext } from 'react';
 import TaskRow from './TaskRow';
 import { DragContextValue } from './DragContext';
 import { useTheme } from '../theme';
+import { eventColor, eventTint } from '../utils/calendarUtils';
 import { isToday, isPast, dayName, toDateKey } from '../utils/weekUtils';
 
 export default function DayCard({ date, tasks, events = [], onEventClick, onToggle, onDelete, onEdit, onComment, onAddForDay }) {
@@ -24,9 +25,9 @@ export default function DayCard({ date, tasks, events = [], onEventClick, onTogg
       style={{
         backgroundColor: theme.surface,
         boxShadow: isDropTarget
-          ? `0 0 0 2px ${theme.accent}, 0 2px 12px rgba(255,214,10,0.2)`
-          : '0 1px 4px rgba(0,0,0,0.06)',
-        border: today ? `1.5px solid ${theme.accent}` : `1px solid ${theme.border}`,
+          ? `0 0 0 2px ${theme.accentRing}, 0 2px 12px rgba(255,214,10,0.2)`
+          : theme.cardShadow,
+        border: today ? `1.5px solid ${theme.accentRing}` : `1px solid ${theme.border}`,
         transition: 'box-shadow 150ms ease, background-color 300ms ease, border-color 300ms ease',
       }}
     >
@@ -72,9 +73,10 @@ export default function DayCard({ date, tasks, events = [], onEventClick, onTogg
           <button
             key={ev.id}
             onClick={() => onEventClick && onEventClick(ev)}
-            className="w-full flex items-stretch gap-3 px-4 py-2.5 text-left active:opacity-60"
+            className="flex items-stretch gap-3 px-3 py-2 text-left active:opacity-60 rounded-xl"
+            style={{ width: 'calc(100% - 16px)', margin: '4px 8px', backgroundColor: eventTint(ev.color, theme.isDark) }}
           >
-            <span className="rounded-full flex-shrink-0" style={{ width: 4, minHeight: 20, backgroundColor: ev.color }} />
+            <span className="rounded-full flex-shrink-0" style={{ width: 4, minHeight: 20, backgroundColor: eventColor(ev.color, theme.isDark) }} />
             <span className="text-xs font-semibold flex-shrink-0 self-center" style={{ color: theme.textSecondary, minWidth: 44 }}>
               {ev.allDay ? 'All day' : ev.start}
             </span>

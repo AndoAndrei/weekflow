@@ -11,6 +11,7 @@ import { useTheme } from '../theme';
 import { toDateKey, todayKey, getWeekDays } from '../utils/weekUtils';
 import {
   addDays, addMonths, monthGrid, parseKey, eventsOn, timeLabel, compareEvents, isEventTask,
+  eventColor, eventTint,
 } from '../utils/calendarUtils';
 
 const MODES = [['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['upcoming', 'List']];
@@ -54,9 +55,10 @@ export default function CalendarView({
   const EventRow = ({ ev }) => (
     <button
       onClick={() => onEditEvent(ev)}
-      className="w-full text-left flex items-stretch gap-3 px-4 py-2.5 active:opacity-60"
+      className="text-left flex items-stretch gap-3 px-3 py-2 active:opacity-60 rounded-xl"
+      style={{ width: 'calc(100% - 16px)', margin: '4px 8px', backgroundColor: eventTint(ev.color, theme.isDark) }}
     >
-      <span className="rounded-full flex-shrink-0" style={{ width: 4, minHeight: 36, backgroundColor: ev.color }} />
+      <span className="rounded-full flex-shrink-0" style={{ width: 4, minHeight: 36, backgroundColor: eventColor(ev.color, theme.isDark) }} />
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-semibold" style={{ color: theme.textSecondary }}>{timeLabel(ev)}</span>
         <span className="block text-base font-medium truncate" style={{ color: theme.textPrimary }}>{ev.title}</span>
@@ -111,7 +113,7 @@ export default function CalendarView({
   const Card = ({ children }) => (
     <div
       className="rounded-2xl overflow-hidden"
-      style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
+      style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}`, boxShadow: theme.cardShadow }}
     >
       {children}
     </div>
@@ -149,7 +151,7 @@ export default function CalendarView({
                     className="flex items-center justify-center text-sm font-semibold rounded-full"
                     style={{
                       width: 32, height: 32,
-                      backgroundColor: isToday ? theme.accent : 'transparent',
+                      backgroundColor: isToday ? theme.check : 'transparent',
                       color: isToday ? '#000' : theme.textPrimary,
                       boxShadow: selected && !isToday ? `inset 0 0 0 1.5px ${theme.textSecondary}` : 'none',
                     }}
@@ -158,7 +160,7 @@ export default function CalendarView({
                   </span>
                   <span className="flex gap-0.5 mt-1" style={{ height: 6 }}>
                     {evs.slice(0, 3).map((ev) => (
-                      <span key={ev.id} className="rounded-full" style={{ width: 5, height: 5, backgroundColor: ev.color }} />
+                      <span key={ev.id} className="rounded-full" style={{ width: 5, height: 5, backgroundColor: eventColor(ev.color, theme.isDark) }} />
                     ))}
                     {hasTasks && evs.length < 3 && (
                       <span className="rounded-full" style={{ width: 5, height: 5, backgroundColor: theme.textTertiary }} />
@@ -191,7 +193,7 @@ export default function CalendarView({
                 className="flex items-center justify-center text-sm font-bold rounded-full"
                 style={{
                   width: 28, height: 28,
-                  backgroundColor: key === today ? theme.accent : 'transparent',
+                  backgroundColor: key === today ? theme.check : 'transparent',
                   color: key === today ? '#000' : theme.textPrimary,
                 }}
               >

@@ -14,8 +14,8 @@ export default function Checkbox({ checked, onChange }) {
       role="checkbox"
       className="flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center focus:outline-none"
       style={{
-        borderColor: checked ? theme.accent : theme.checkboxBorder,
-        backgroundColor: checked ? theme.accent : 'transparent',
+        borderColor: checked ? theme.check : theme.checkboxBorder,
+        backgroundColor: checked ? theme.check : 'transparent',
         transition: 'background-color 180ms ease, border-color 180ms ease',
       }}
     >
