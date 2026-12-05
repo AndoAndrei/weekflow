@@ -218,6 +218,30 @@ export default function useTasks(uid) {
     return local.length;
   }, []);
 
+  // Task made from a calendar event. Creates it, or updates it until it is ticked off.
+  const upsertEventTask = useCallback((task) => {
+    setTasks((prev) => {
+      const existing = prev.find((t) => t.id === task.id);
+      if (!existing) {
+        const maxOrder = prev
+          .filter((t) => t.assignedDate === task.assignedDate)
+          .reduce((m, t) => Math.max(m, t.order ?? 0), -1);
+        return [...prev, { ...task, order: maxOrder + 1 }];
+      }
+      if (existing.completed) return prev;
+      return prev.map((t) =>
+        t.id === task.id
+          ? { ...t, title: task.title, comment: task.comment, assignedDate: task.assignedDate }
+          : t
+      );
+    });
+  }, []);
+
+  // Removes a task unless it is ticked off (used when its event is deleted)
+  const removeTaskById = useCallback((id) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id || t.completed));
+  }, []);
+
   const tasksForDay = useCallback(
     (dateKey) =>
       tasks
@@ -235,5 +259,6 @@ export default function useTasks(uid) {
     addTask, toggleTask, editTask, setComment,
     deleteTask, undoDelete, pendingDeletes,
     moveTask, restoreTasks, importLocalTasks, tasksForDay, forceRollover,
+    upsertEventTask, removeTaskById,
   };
 }
