@@ -11,6 +11,11 @@ import BackupSheet from './components/BackupSheet';
 import UndoToast from './components/UndoToast';
 import AuthScreen from './components/AuthScreen';
 import PushTest from './components/PushTest';
+import CalendarView from './components/CalendarView';
+import EventSheet from './components/EventSheet';
+import useEvents from './hooks/useEvents';
+import useEventTasks from './hooks/useEventTasks';
+import { eventTaskId } from './utils/calendarUtils';
 import useTasks from './hooks/useTasks';
 import useDarkMode from './hooks/useDarkMode';
 import { ThemeContext, light, dark } from './theme';
@@ -30,7 +35,30 @@ function Planner({ user, onSignOut }) {
     addTask, toggleTask, editTask, setComment,
     deleteTask, undoDelete, pendingDeletes,
     moveTask, restoreTasks, importLocalTasks, tasksForDay,
+    upsertEventTask, removeTaskById,
   } = useTasks(user.uid);
+
+  const {
+    events, ready: eventsReady, error: eventsError,
+    saveEvent, patchEvent, deleteEvent,
+  } = useEvents(user.uid);
+
+  const { saveEventWithTask, deleteEventWithTask } = useEventTasks({
+    events, eventsReady, tasks, tasksReady: ready, weekDays,
+    upsertEventTask, removeTaskById, saveEvent, patchEvent, deleteEvent,
+  });
+
+  // Calendar and event form
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [eventSheet, setEventSheet] = useState(null); // { event, date } or null
+  const openNewEvent = useCallback((date) => setEventSheet({ event: null, date }), []);
+  const openEditEvent = useCallback((event) => setEventSheet({ event, date: event.date }), []);
+
+  // Events shown on a day card. One that already became a task is shown as the task.
+  const eventsForDay = (key) =>
+    events
+      .filter((e) => e.date === key && !(e.alsoTask && tasks.some((t) => t.id === eventTaskId(e.id))))
+      .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || (a.start || '').localeCompare(b.start || ''));
 
   // Offer to import tasks saved on this device before sync existed
   const importKey = `weekflow_import_${user.uid}`;
@@ -128,6 +156,17 @@ function Planner({ user, onSignOut }) {
 
               <div className="flex items-center gap-2 mb-0.5">
                 <button
+                  onClick={() => setCalendarOpen(true)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center"
+                  style={{ backgroundColor: theme.surfaceAlt }}
+                  aria-label="Calendar"
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <rect x="2" y="3" width="12" height="11" rx="2" stroke={theme.textSecondary} strokeWidth="1.5" />
+                    <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke={theme.textSecondary} strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
+                </button>
+                <button
                   onClick={() => setBackupOpen(true)}
                   className="w-9 h-9 rounded-full flex items-center justify-center relative"
                   style={{ backgroundColor: theme.surfaceAlt }}
@@ -194,6 +233,8 @@ function Planner({ user, onSignOut }) {
                   key={key}
                   date={date}
                   tasks={tasksForDay(key)}
+                  events={eventsForDay(key)}
+                  onEventClick={openEditEvent}
                   onToggle={toggleTask}
                   onDelete={deleteTask}
                   onEdit={editTask}
@@ -222,6 +263,28 @@ function Planner({ user, onSignOut }) {
               tasks={tasks}
               onRestore={(imported) => { restoreTasks(imported); setBackupOpen(false); }}
               onClose={() => setBackupOpen(false)}
+            />
+          )}
+
+          {calendarOpen && (
+            <CalendarView
+              events={events}
+              tasks={tasks}
+              eventsError={eventsError}
+              onClose={() => setCalendarOpen(false)}
+              onAddEvent={openNewEvent}
+              onEditEvent={openEditEvent}
+              onToggleTask={toggleTask}
+            />
+          )}
+
+          {eventSheet && (
+            <EventSheet
+              event={eventSheet.event}
+              defaultDate={eventSheet.date}
+              onSave={saveEventWithTask}
+              onDelete={deleteEventWithTask}
+              onClose={() => setEventSheet(null)}
             />
           )}
 
