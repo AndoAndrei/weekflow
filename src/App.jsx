@@ -10,6 +10,7 @@ import DragContext from './components/DragContext';
 import BackupSheet from './components/BackupSheet';
 import UndoToast from './components/UndoToast';
 import AuthScreen from './components/AuthScreen';
+import PushTest from './components/PushTest';
 import useTasks from './hooks/useTasks';
 import useDarkMode from './hooks/useDarkMode';
 import { ThemeContext, light, dark } from './theme';
@@ -204,6 +205,7 @@ function Planner({ user, onSignOut }) {
             <p className="text-center text-xs pt-2" style={{ color: theme.textTertiary }}>
               WeekFlow · Synced · {user.email}
             </p>
+            <PushTest />
             <button onClick={onSignOut} className="text-center text-xs pb-4" style={{ color: theme.textSecondary }}>
               Sign out
             </button>
