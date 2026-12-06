@@ -8,6 +8,7 @@ import { useTheme } from '../theme';
 import useDarkMode from '../hooks/useDarkMode';
 import { EVENT_COLORS, DEFAULT_COLOR, eventColor } from '../utils/calendarUtils';
 import { todayKey } from '../utils/weekUtils';
+import { REMIND_OPTIONS } from '../utils/reminderUtils';
 
 function Row({ label, children }) {
   const theme = useTheme();
@@ -62,6 +63,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   const [color, setColor] = useState(event?.color || DEFAULT_COLOR);
   const [notes, setNotes] = useState(event?.notes || '');
   const [alsoTask, setAlsoTask] = useState(event?.alsoTask ?? false);
+  const [remind, setRemind] = useState(event?.remind ?? null); // minutes before, or null
 
   useEffect(() => {
     if (editing) return undefined;
@@ -84,6 +86,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
       color,
       notes: notes.trim(),
       alsoTask,
+      remind,
       taskCreated: event?.taskCreated || false,
       createdAt: event?.createdAt || new Date().toISOString(),
     });
@@ -177,6 +180,24 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
               />
             </Row>
           </>
+        )}
+
+        <Row label="Reminder">
+          <select
+            value={remind == null ? '' : String(remind)}
+            onChange={(e) => setRemind(e.target.value === '' ? null : Number(e.target.value))}
+            className="px-3 py-2 rounded-xl outline-none"
+            style={field}
+          >
+            {REMIND_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </Row>
+        {remind != null && allDay && (
+          <p className="text-xs -mt-1 mb-3" style={{ color: theme.textSecondary }}>
+            All day events remind at 09:00.
+          </p>
         )}
 
         <div className="flex items-center gap-3 mb-4 mt-1">
