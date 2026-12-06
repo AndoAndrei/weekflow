@@ -10,11 +10,12 @@ import DragContext from './components/DragContext';
 import BackupSheet from './components/BackupSheet';
 import UndoToast from './components/UndoToast';
 import AuthScreen from './components/AuthScreen';
-import PushTest from './components/PushTest';
+import NotificationSetting from './components/NotificationSetting';
 import CalendarView from './components/CalendarView';
 import EventSheet from './components/EventSheet';
 import useEvents from './hooks/useEvents';
 import useEventTasks from './hooks/useEventTasks';
+import useReminders from './hooks/useReminders';
 import { eventTaskId } from './utils/calendarUtils';
 import useTasks from './hooks/useTasks';
 import useDarkMode from './hooks/useDarkMode';
@@ -47,6 +48,16 @@ function Planner({ user, onSignOut }) {
     events, eventsReady, tasks, tasksReady: ready, weekDays,
     upsertEventTask, removeTaskById, saveEvent, patchEvent, deleteEvent,
   });
+
+  const { syncReminder, removeReminder, sendTest } = useReminders(user.uid);
+  const handleSaveEvent = useCallback((ev) => {
+    saveEventWithTask(ev);
+    syncReminder(ev);
+  }, [saveEventWithTask, syncReminder]);
+  const handleDeleteEvent = useCallback((id) => {
+    deleteEventWithTask(id);
+    removeReminder(id);
+  }, [deleteEventWithTask, removeReminder]);
 
   // Calendar and event form
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -246,7 +257,7 @@ function Planner({ user, onSignOut }) {
             <p className="text-center text-xs pt-2" style={{ color: theme.textTertiary }}>
               WeekFlow · Synced · {user.email}
             </p>
-            <PushTest />
+            <NotificationSetting uid={user.uid} onSendTest={sendTest} />
             <button onClick={onSignOut} className="text-center text-xs pb-4" style={{ color: theme.textSecondary }}>
               Sign out
             </button>
@@ -282,8 +293,8 @@ function Planner({ user, onSignOut }) {
             <EventSheet
               event={eventSheet.event}
               defaultDate={eventSheet.date}
-              onSave={saveEventWithTask}
-              onDelete={deleteEventWithTask}
+              onSave={handleSaveEvent}
+              onDelete={handleDeleteEvent}
               onClose={() => setEventSheet(null)}
             />
           )}
