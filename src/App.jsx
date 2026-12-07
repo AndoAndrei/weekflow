@@ -16,7 +16,7 @@ import EventSheet from './components/EventSheet';
 import useEvents from './hooks/useEvents';
 import useEventTasks from './hooks/useEventTasks';
 import useReminders from './hooks/useReminders';
-import { eventTaskId } from './utils/calendarUtils';
+import { eventTaskId, isEventTask } from './utils/calendarUtils';
 import useTasks from './hooks/useTasks';
 import useDarkMode from './hooks/useDarkMode';
 import { ThemeContext, light, dark } from './theme';
@@ -41,7 +41,7 @@ function Planner({ user, onSignOut }) {
 
   const {
     events, ready: eventsReady, error: eventsError,
-    saveEvent, patchEvent, deleteEvent,
+    saveEvent, patchEvent, deleteEvent, restoreEvents,
   } = useEvents(user.uid);
 
   const { saveEventWithTask, deleteEventWithTask } = useEventTasks({
@@ -58,6 +58,28 @@ function Planner({ user, onSignOut }) {
     deleteEventWithTask(id);
     removeReminder(id);
   }, [deleteEventWithTask, removeReminder]);
+
+  // Restore from a backup file. Events are replaced only when the backup has them.
+  const handleRestore = useCallback((importedTasks, importedEvents) => {
+    let finalEvents = events;
+    if (importedEvents) {
+      const removedIds = restoreEvents(importedEvents);
+      removedIds.forEach(removeReminder);
+      const before = new Map(events.map((e) => [e.id, e]));
+      importedEvents.forEach((ev) => {
+        // Rebuild the reminder doc; skip events that never had one
+        if (ev.remind != null || before.get(ev.id)?.remind != null) syncReminder(ev);
+      });
+      finalEvents = importedEvents;
+    }
+    // Drop untouched event tasks whose event no longer exists, so none are left over
+    const ids = new Set(finalEvents.map((e) => e.id));
+    const tasksOut = importedTasks.filter(
+      (t) => !(isEventTask(t) && !t.completed && !ids.has(t.id.slice(3)))
+    );
+    restoreTasks(tasksOut);
+    setBackupOpen(false);
+  }, [events, restoreEvents, removeReminder, syncReminder, restoreTasks]);
 
   // Calendar and event form
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -201,7 +223,7 @@ function Planner({ user, onSignOut }) {
                 style={{ backgroundColor: theme.nudgeBg, border: `1px solid ${theme.nudgeBorder}` }}
               >
                 <p className="text-sm font-medium" style={{ color: theme.nudgeText }}>
-                  Back up your tasks to avoid data loss
+                  Back up your tasks and events to avoid data loss
                 </p>
                 <div className="flex gap-2 flex-shrink-0">
                   <button onClick={dismissNudge} className="text-xs px-2 py-1 rounded-lg" style={{ color: theme.textSecondary, backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }}>
@@ -272,7 +294,9 @@ function Planner({ user, onSignOut }) {
           {backupOpen && (
             <BackupSheet
               tasks={tasks}
-              onRestore={(imported) => { restoreTasks(imported); setBackupOpen(false); }}
+              events={events}
+              eventsReady={eventsReady}
+              onRestore={handleRestore}
               onClose={() => setBackupOpen(false)}
             />
           )}
