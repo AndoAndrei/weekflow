@@ -2,13 +2,14 @@
 // WeekFlow
 // Author: Andrei Ando
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useTheme } from '../theme';
 import useDarkMode from '../hooks/useDarkMode';
 import { EVENT_COLORS, DEFAULT_COLOR, eventColor } from '../utils/calendarUtils';
 import { todayKey } from '../utils/weekUtils';
 import { REMIND_OPTIONS } from '../utils/reminderUtils';
+import { parseQuickAdd, quickAddPreview } from '../utils/quickAdd';
 
 function Row({ label, children }) {
   const theme = useTheme();
@@ -54,6 +55,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   const isDark = useDarkMode();
   const editing = !!event;
   const titleRef = useRef(null);
+  const quickRef = useRef(null);
 
   const [title, setTitle] = useState(event?.title || '');
   const [date, setDate] = useState(event?.date || defaultDate || todayKey());
@@ -65,9 +67,29 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   const [alsoTask, setAlsoTask] = useState(event?.alsoTask ?? false);
   const [remind, setRemind] = useState(event?.remind ?? null); // minutes before, or null
 
+  // Quick add: type a line like "Dentist Friday 3pm", press Return to fill the form
+  const [quick, setQuick] = useState('');
+  const quickParsed = useMemo(() => parseQuickAdd(quick), [quick]);
+  const applyQuick = () => {
+    if (!quick.trim()) return;
+    const p = parseQuickAdd(quick);
+    setTitle(p.title);
+    if (p.found) {
+      setDate(p.date);
+      setAllDay(p.allDay);
+      if (!p.allDay) {
+        setStart(p.start);
+        setEnd(p.end);
+      }
+    }
+    setQuick('');
+    // Date missing from the line: go to the title so it can be checked
+    if (!p.found) titleRef.current?.focus();
+  };
+
   useEffect(() => {
     if (editing) return undefined;
-    const t = setTimeout(() => titleRef.current?.focus(), 320);
+    const t = setTimeout(() => quickRef.current?.focus(), 320);
     return () => clearTimeout(t);
   }, [editing]);
 
@@ -130,6 +152,39 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
         <h2 className="text-xl font-bold mb-4" style={{ color: theme.textPrimary }}>
           {editing ? 'Edit Event' : 'New Event'}
         </h2>
+
+        {!editing && (
+          <div className="mb-4">
+            <div className="flex gap-2">
+              <input
+                ref={quickRef}
+                type="text"
+                value={quick}
+                onChange={(e) => setQuick(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') applyQuick(); }}
+                placeholder="Quick add: Dentist Friday 3pm"
+                enterKeyHint="go"
+                className="flex-1 min-w-0 px-4 py-3.5 rounded-xl outline-none"
+                style={field}
+              />
+              <button
+                onClick={applyQuick}
+                disabled={!quick.trim()}
+                className="px-4 rounded-xl text-base font-semibold flex-shrink-0"
+                style={{ backgroundColor: theme.accent, color: '#000', opacity: quick.trim() ? 1 : 0.4 }}
+              >
+                Fill
+              </button>
+            </div>
+            {quick.trim() && (
+              <p className="text-xs mt-1.5 px-1" style={{ color: theme.textSecondary }}>
+                {quickParsed.found
+                  ? `${quickParsed.title} · ${quickAddPreview(quickParsed)}`
+                  : 'No date or time found, it will be used as the title.'}
+              </p>
+            )}
+          </div>
+        )}
 
         <input
           ref={titleRef}
