@@ -48,15 +48,19 @@ export function setLastBackupMeta(meta) {
 
 /**
  * Triggers a JSON file download the user can save to iCloud / Files.
- * Returns the ISO timestamp of the backup.
+ * Pass events to include them (backup version 3). Without events the file
+ * is the old version 2 format.
+ * Returns the backup meta.
  */
-export function exportBackup(tasks) {
+export function exportBackup(tasks, events) {
   const now = new Date();
   const timestamp = now.toISOString();
+  const withEvents = Array.isArray(events);
   const payload = {
     exportedAt: timestamp,
-    version: 2,
+    version: withEvents ? 3 : 2,
     tasks,
+    ...(withEvents ? { events } : {}),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -70,22 +74,42 @@ export function exportBackup(tasks) {
   URL.revokeObjectURL(url);
 
   const meta = { timestamp, taskCount: tasks.length };
+  if (withEvents) meta.eventCount = events.length;
   setLastBackupMeta(meta);
   return meta;
 }
 
+// Keeps only usable events from a backup file
+function cleanBackupEvents(list) {
+  return list
+    .filter(
+      (ev) =>
+        ev &&
+        typeof ev.id === 'string' &&
+        ev.id.length > 0 &&
+        !ev.id.includes('/') &&
+        typeof ev.title === 'string' &&
+        typeof ev.date === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(ev.date)
+    )
+    .map((ev) => ({ ...ev, remind: typeof ev.remind === 'number' ? ev.remind : null }));
+}
+
 /**
  * Reads a JSON backup file chosen by the user.
- * Returns parsed tasks array or throws on invalid format.
+ * Returns { tasks, events }. events is null when the file has none
+ * (backup version 1 or 2), which means "leave events as they are".
+ * Throws on invalid format.
  */
-export async function importBackup(file) {
+export async function readBackup(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
         const data = JSON.parse(e.target.result);
         if (!Array.isArray(data.tasks)) throw new Error('Invalid backup format');
-        resolve(data.tasks);
+        const events = Array.isArray(data.events) ? cleanBackupEvents(data.events) : null;
+        resolve({ tasks: data.tasks, events });
       } catch (err) {
         reject(err);
       }
@@ -93,4 +117,9 @@ export async function importBackup(file) {
     reader.onerror = () => reject(new Error('Failed to read file'));
     reader.readAsText(file);
   });
+}
+
+// Older callers: tasks only
+export async function importBackup(file) {
+  return (await readBackup(file)).tasks;
 }
