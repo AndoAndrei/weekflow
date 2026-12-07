@@ -3,10 +3,10 @@
 // Author: Andrei Ando
 
 import React, { useRef, useState } from 'react';
-import { exportBackup, importBackup, getLastBackupMeta } from '../utils/storage';
+import { exportBackup, readBackup, getLastBackupMeta } from '../utils/storage';
 import { useTheme } from '../theme';
 
-export default function BackupSheet({ tasks, onRestore, onClose }) {
+export default function BackupSheet({ tasks, events, eventsReady, onRestore, onClose }) {
   const theme = useTheme();
   const fileInputRef = useRef(null);
   const [importing, setImporting] = useState(false);
@@ -14,7 +14,9 @@ export default function BackupSheet({ tasks, onRestore, onClose }) {
   const [importSuccess, setImportSuccess] = useState(false);
   const lastBackup = getLastBackupMeta();
 
-  const handleExport = () => exportBackup(tasks);
+  const eventCount = Array.isArray(events) ? events.length : 0;
+
+  const handleExport = () => exportBackup(tasks, events);
 
   const handleImportClick = () => {
     setImportError(null);
@@ -28,12 +30,17 @@ export default function BackupSheet({ tasks, onRestore, onClose }) {
     setImporting(true);
     setImportError(null);
     try {
-      const imported = await importBackup(file);
-      const confirmed = window.confirm(
-        `This will replace your current ${tasks.length} task(s) with ${imported.length} task(s) from the backup. Continue?`
-      );
-      if (confirmed) {
-        onRestore(imported);
+      const imported = await readBackup(file);
+      const withEvents = imported.events !== null && Array.isArray(events);
+      if (withEvents && eventsReady === false) {
+        setImportError('Events are still loading. Try again in a moment.');
+        return;
+      }
+      const message = withEvents
+        ? `This will replace your current ${tasks.length} task(s) and ${eventCount} event(s) with ${imported.tasks.length} task(s) and ${imported.events.length} event(s) from the backup. Continue?`
+        : `This will replace your current ${tasks.length} task(s) with ${imported.tasks.length} task(s) from the backup. ${imported.events === null ? 'This backup has no events, so your events stay as they are. ' : ''}Continue?`;
+      if (window.confirm(message)) {
+        onRestore(imported.tasks, withEvents ? imported.events : null);
         setImportSuccess(true);
       }
     } catch (err) {
@@ -74,7 +81,7 @@ export default function BackupSheet({ tasks, onRestore, onClose }) {
 
         <h2 className="text-xl font-bold mb-1" style={{ color: theme.textPrimary }}>Backup & Restore</h2>
         <p className="text-sm mb-5" style={{ color: theme.textSecondary }}>
-          Export your tasks as a JSON file you can save to iCloud Drive via the Files app.
+          Export your tasks and events as a JSON file you can save to iCloud Drive via the Files app.
         </p>
 
         {/* Last backup info */}
@@ -90,6 +97,7 @@ export default function BackupSheet({ tasks, onRestore, onClose }) {
             {lastBackup && (
               <p className="text-xs mt-0.5" style={{ color: theme.textSecondary }}>
                 {lastBackup.taskCount} task{lastBackup.taskCount !== 1 ? 's' : ''}
+                {lastBackup.eventCount != null && `, ${lastBackup.eventCount} event${lastBackup.eventCount !== 1 ? 's' : ''}`}
               </p>
             )}
           </div>
@@ -105,7 +113,8 @@ export default function BackupSheet({ tasks, onRestore, onClose }) {
         </div>
 
         <p className="text-xs mb-4 text-center" style={{ color: theme.textSecondary }}>
-          {tasks.length} task{tasks.length !== 1 ? 's' : ''} currently in WeekFlow
+          {tasks.length} task{tasks.length !== 1 ? 's' : ''}
+          {Array.isArray(events) && `, ${eventCount} event${eventCount !== 1 ? 's' : ''}`} currently in WeekFlow
         </p>
 
         <button
@@ -137,7 +146,7 @@ export default function BackupSheet({ tasks, onRestore, onClose }) {
           <p className="text-sm text-center mt-1" style={{ color: theme.delete }}>{importError}</p>
         )}
         {importSuccess && (
-          <p className="text-sm text-center mt-1" style={{ color: theme.success }}>Tasks restored successfully.</p>
+          <p className="text-sm text-center mt-1" style={{ color: theme.success }}>Restored successfully.</p>
         )}
 
         <p className="text-xs text-center mt-4" style={{ color: theme.textTertiary }}>
