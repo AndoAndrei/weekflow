@@ -8,7 +8,8 @@ import { useTheme } from '../theme';
 import useDarkMode from '../hooks/useDarkMode';
 import { EVENT_COLORS, DEFAULT_COLOR, eventColor } from '../utils/calendarUtils';
 import { todayKey } from '../utils/weekUtils';
-import { REMIND_OPTIONS } from '../utils/reminderUtils';
+import { REMIND_OPTIONS, DEFAULT_REMIND } from '../utils/reminderUtils';
+import useSheetDrag from '../hooks/useSheetDrag';
 import { parseQuickAdd, quickAddPreview } from '../utils/quickAdd';
 
 function Row({ label, children }) {
@@ -65,7 +66,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   const [color, setColor] = useState(event?.color || DEFAULT_COLOR);
   const [notes, setNotes] = useState(event?.notes || '');
   const [alsoTask, setAlsoTask] = useState(event?.alsoTask ?? false);
-  const [remind, setRemind] = useState(event?.remind ?? null); // minutes before, or null
+  const [remind, setRemind] = useState(event ? (event.remind ?? null) : DEFAULT_REMIND); // minutes before, or null. New events start at 30.
 
   // Quick add: type a line like "Dentist Friday 3pm", press Return to fill the form
   const [quick, setQuick] = useState('');
@@ -93,7 +94,32 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
     return () => clearTimeout(t);
   }, [editing]);
 
-  const handleBackdrop = (e) => { if (e.target === e.currentTarget) onClose(); };
+  // What the form held when it opened, to tell whether anything was changed
+  const initial = useRef({
+    title: event?.title || '',
+    date: event?.date || defaultDate || todayKey(),
+    allDay: event?.allDay ?? false,
+    start: event?.start || '09:00',
+    end: event?.end || '10:00',
+    color: event?.color || DEFAULT_COLOR,
+    notes: event?.notes || '',
+    alsoTask: event?.alsoTask ?? false,
+    remind: event ? (event.remind ?? null) : DEFAULT_REMIND,
+  });
+  const isDirty = () => {
+    const i = initial.current;
+    return quick.trim() !== '' || title !== i.title || date !== i.date || allDay !== i.allDay
+      || start !== i.start || end !== i.end || color !== i.color || notes !== i.notes
+      || alsoTask !== i.alsoTask || remind !== i.remind;
+  };
+
+  // Closing with changes asks first, an untouched sheet just closes
+  const { requestClose, sheetStyle, backdropStyle, handleProps } = useSheetDrag({
+    onClose,
+    canClose: () => !isDirty() || window.confirm(editing ? 'Discard your changes?' : 'Discard this event?'),
+  });
+
+  const handleBackdrop = (e) => { if (e.target === e.currentTarget) requestClose(); };
 
   const handleSave = () => {
     if (!title.trim() || !date) return;
@@ -133,7 +159,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   return (
     <div
       className="fixed inset-0 z-50 flex items-end backdrop-enter"
-      style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+      style={{ backgroundColor: 'rgba(0,0,0,0.5)', ...backdropStyle }}
       onClick={handleBackdrop}
     >
       <div
@@ -146,9 +172,12 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
           maxHeight: '92vh',
           overflowY: 'auto',
           borderTop: `1px solid ${theme.borderStrong}`,
+          ...sheetStyle,
         }}
       >
-        <div className="w-10 h-1 rounded-full mx-auto mb-4" style={{ backgroundColor: theme.textTertiary }} />
+        <div className="flex justify-center -mt-5 pt-5 pb-4" {...handleProps}>
+          <div className="w-10 h-1 rounded-full" style={{ backgroundColor: theme.textTertiary }} />
+        </div>
         <h2 className="text-xl font-bold mb-4" style={{ color: theme.textPrimary }}>
           {editing ? 'Edit Event' : 'New Event'}
         </h2>
@@ -251,7 +280,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
         </Row>
         {remind != null && allDay && (
           <p className="text-xs -mt-1 mb-3" style={{ color: theme.textSecondary }}>
-            All day events remind at 09:00.
+            All day events count from 09:00 on the day.
           </p>
         )}
 

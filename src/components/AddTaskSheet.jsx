@@ -4,6 +4,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../theme';
+import useSheetDrag from '../hooks/useSheetDrag';
 import { getWeekDays, toDateKey, todayKey, dayName } from '../utils/weekUtils';
 
 export default function AddTaskSheet({ defaultDate, onAdd, onClose }) {
@@ -13,12 +14,18 @@ export default function AddTaskSheet({ defaultDate, onAdd, onClose }) {
   const inputRef = useRef(null);
   const weekDays = getWeekDays();
 
+  // Closing with a typed title asks first, an empty sheet just closes
+  const { requestClose, sheetStyle, backdropStyle, handleProps } = useSheetDrag({
+    onClose,
+    canClose: () => !title.trim() || window.confirm('Discard this task?'),
+  });
+
   useEffect(() => {
     const t = setTimeout(() => inputRef.current?.focus(), 320);
     return () => clearTimeout(t);
   }, []);
 
-  const handleBackdrop = (e) => { if (e.target === e.currentTarget) onClose(); };
+  const handleBackdrop = (e) => { if (e.target === e.currentTarget) requestClose(); };
 
   const handleSubmit = () => {
     if (!title.trim()) return;
@@ -28,7 +35,7 @@ export default function AddTaskSheet({ defaultDate, onAdd, onClose }) {
 
   const handleKey = (e) => {
     if (e.key === 'Enter') handleSubmit();
-    if (e.key === 'Escape') onClose();
+    if (e.key === 'Escape') requestClose();
   };
 
   const selectedDayName = () => {
@@ -40,7 +47,7 @@ export default function AddTaskSheet({ defaultDate, onAdd, onClose }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-end backdrop-enter"
-      style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+      style={{ backgroundColor: 'rgba(0,0,0,0.5)', ...backdropStyle }}
       onClick={handleBackdrop}
     >
       <div
@@ -51,9 +58,12 @@ export default function AddTaskSheet({ defaultDate, onAdd, onClose }) {
           maxWidth: 680,
           margin: '0 auto',
           borderTop: `1px solid ${theme.borderStrong}`,
+          ...sheetStyle,
         }}
       >
-        <div className="w-10 h-1 rounded-full mx-auto mb-5" style={{ backgroundColor: theme.textTertiary }} />
+        <div className="flex justify-center -mt-5 pt-5 pb-5" {...handleProps}>
+          <div className="w-10 h-1 rounded-full" style={{ backgroundColor: theme.textTertiary }} />
+        </div>
 
         <div className="mb-1">
           <h2 className="text-xl font-bold mb-0.5" style={{ color: theme.textPrimary }}>New Task</h2>
