@@ -60,5 +60,37 @@ html, body {
 }
 .sheet-enter { animation: sheetUp 300ms cubic-bezier(0.32, 0.72, 0, 1) forwards; }
 
+@keyframes dialogIn {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.dialog-enter { animation: dialogIn 180ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+
+/* No fill mode on the way in, so no leftover transform that would trap fixed buttons */
+@keyframes calendarIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes calendarOut {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(14px); }
+}
+.calendar-enter { animation: calendarIn 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+.calendar-exit  { animation: calendarOut 180ms ease forwards; }
+
+@keyframes viewFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.view-fade { animation: viewFade 160ms ease; }
+
+/* Respect the iPhone Reduce Motion setting */
+@media (prefers-reduced-motion: reduce) {
+  .sheet-enter, .backdrop-enter, .dialog-enter, .calendar-enter, .calendar-exit,
+  .view-fade, .fade-in {
+    animation-duration: 1ms !important;
+  }
+}
+
 ::-webkit-scrollbar { display: none; }
 * { scrollbar-width: none; }
