@@ -2,7 +2,7 @@
 // WeekFlow
 // Author: Andrei Ando
 
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import DayCard from './components/DayCard';
 import AddTaskSheet from './components/AddTaskSheet';
 import FAB from './components/FAB';
@@ -13,6 +13,7 @@ import AuthScreen from './components/AuthScreen';
 import NotificationSetting from './components/NotificationSetting';
 import CalendarView from './components/CalendarView';
 import EventSheet from './components/EventSheet';
+import { ConfirmProvider } from './components/ConfirmDialog';
 import useEvents from './hooks/useEvents';
 import useEventTasks from './hooks/useEventTasks';
 import useReminders from './hooks/useReminders';
@@ -107,14 +108,22 @@ function Planner({ user, onSignOut }) {
     setShowImport(false);
   };
 
-  // Scroll to today on mount
+  // Scroll to today once the tasks have loaded, leaving room for the sticky header
+  // (the header and any banners are measured, so today's card is not tucked under it)
+  const headerRef = useRef(null);
+  const scrolledToToday = useRef(false);
   useEffect(() => {
-    const key = todayKey();
-    setTimeout(() => {
-      const el = document.querySelector(`[data-day-key="${key}"]`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 100);
-  }, []);
+    if (!ready || scrolledToToday.current) return undefined;
+    const t = setTimeout(() => {
+      scrolledToToday.current = true;
+      const el = document.querySelector(`[data-day-key="${todayKey()}"]`);
+      if (!el) return;
+      const headerH = headerRef.current ? headerRef.current.offsetHeight : 0;
+      const top = el.getBoundingClientRect().top + window.scrollY - headerH - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetDate, setSheetDate] = useState(todayKey());
@@ -155,6 +164,7 @@ function Planner({ user, onSignOut }) {
 
   return (
     <ThemeContext.Provider value={theme}>
+      <ConfirmProvider>
       <DragContext onMoveTask={moveTask} weekDays={weekDays}>
         <div
           className="min-h-screen"
@@ -167,6 +177,7 @@ function Planner({ user, onSignOut }) {
         >
           {/* Sticky header */}
           <header
+            ref={headerRef}
             className="sticky top-0 z-30 px-5"
             style={{
               backgroundColor: theme.bgHeader,
@@ -326,6 +337,7 @@ function Planner({ user, onSignOut }) {
           <UndoToast pendingDeletes={pendingDeletes} onUndo={undoDelete} />
         </div>
       </DragContext>
+      </ConfirmProvider>
     </ThemeContext.Provider>
   );
 }
