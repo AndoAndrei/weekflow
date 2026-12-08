@@ -4,7 +4,7 @@
 //
 // Reminder lead times and the exact send time (a number of milliseconds, UTC).
 // The time is worked out here from this device's local clock, so the Worker
-// never has to deal with time zones. All-day events remind at 09:00.
+// never has to deal with time zones. All-day events count from 09:00.
 
 export const REMIND_OPTIONS = [
   { value: '', label: 'None' },
@@ -16,6 +16,9 @@ export const REMIND_OPTIONS = [
   { value: '60', label: '1 hour before' },
   { value: '1440', label: '1 day before' },
 ];
+
+// New events start with this reminder (minutes before). Existing events keep theirs.
+export const DEFAULT_REMIND = 30;
 
 export function reminderSendAt(ev) {
   if (ev.remind == null) return null;
