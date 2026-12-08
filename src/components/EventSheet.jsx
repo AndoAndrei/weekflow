@@ -6,8 +6,10 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useTheme } from '../theme';
 import useDarkMode from '../hooks/useDarkMode';
-import { EVENT_COLORS, DEFAULT_COLOR, eventColor } from '../utils/calendarUtils';
-import { todayKey } from '../utils/weekUtils';
+import {
+  EVENT_COLORS, DEFAULT_COLOR, eventColor, REPEAT_OPTIONS, parseKey, addDays, addMonths,
+} from '../utils/calendarUtils';
+import { todayKey, toDateKey } from '../utils/weekUtils';
 import { REMIND_OPTIONS, DEFAULT_REMIND } from '../utils/reminderUtils';
 import useSheetDrag from '../hooks/useSheetDrag';
 import { useConfirm } from './ConfirmDialog';
@@ -56,6 +58,10 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   const theme = useTheme();
   const isDark = useDarkMode();
   const editing = !!event;
+  // An occurrence of a repeating event carries the stored series. A one-off is its own series.
+  const series = event?.series || event || null;
+  const occDate = event?.occDate || null;
+  const wasSeries = !!series?.repeat;
   const titleRef = useRef(null);
   const quickRef = useRef(null);
 
@@ -68,6 +74,8 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   const [notes, setNotes] = useState(event?.notes || '');
   const [alsoTask, setAlsoTask] = useState(event?.alsoTask ?? false);
   const [remind, setRemind] = useState(event ? (event.remind ?? null) : DEFAULT_REMIND); // minutes before, or null. New events start at 30.
+  const [repeat, setRepeat] = useState(series?.repeat || '');
+  const [repeatUntil, setRepeatUntil] = useState(series?.repeatUntil || ''); // empty means never ends
 
   // Quick add: type a line like "Dentist Friday 3pm", press Return to fill the form
   const [quick, setQuick] = useState('');
@@ -106,12 +114,15 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
     notes: event?.notes || '',
     alsoTask: event?.alsoTask ?? false,
     remind: event ? (event.remind ?? null) : DEFAULT_REMIND,
+    repeat: series?.repeat || '',
+    repeatUntil: series?.repeatUntil || '',
   });
   const isDirty = () => {
     const i = initial.current;
     return quick.trim() !== '' || title !== i.title || date !== i.date || allDay !== i.allDay
       || start !== i.start || end !== i.end || color !== i.color || notes !== i.notes
-      || alsoTask !== i.alsoTask || remind !== i.remind;
+      || alsoTask !== i.alsoTask || remind !== i.remind
+      || repeat !== i.repeat || repeatUntil !== i.repeatUntil;
   };
 
   // Closing with changes asks first, an untouched sheet just closes
@@ -126,11 +137,12 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
 
   const handleBackdrop = (e) => { if (e.target === e.currentTarget) requestClose(); };
 
-  const handleSave = () => {
+  const dayDiff = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 86400000);
+
+  const handleSave = async () => {
     if (!title.trim() || !date) return;
     const safeEnd = !allDay && end < start ? start : end;
-    onSave({
-      id: event?.id || uuidv4(),
+    const form = {
       title: title.trim(),
       date,
       allDay,
@@ -138,15 +150,110 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
       end: allDay ? '' : safeEnd,
       color,
       notes: notes.trim(),
-      alsoTask,
+      alsoTask: repeat ? false : alsoTask, // tasks for repeating events come later
       remind,
-      taskCreated: event?.taskCreated || false,
-      createdAt: event?.createdAt || new Date().toISOString(),
-    });
+    };
+    const until = repeat && repeatUntil ? (repeatUntil < date ? date : repeatUntil) : '';
+
+    // New event, or a one-off event (it may become a series here)
+    if (!wasSeries) {
+      onSave({
+        id: event?.id || uuidv4(),
+        ...form,
+        ...(repeat ? { repeat, repeatUntil: until || null, skip: [], overrides: {} } : {}),
+        taskCreated: event?.taskCreated || false,
+        createdAt: event?.createdAt || new Date().toISOString(),
+      });
+      onClose();
+      return;
+    }
+
+    // A series. Work out what changed from what the form held when it opened.
+    const i = initial.current;
+    const before = {
+      title: i.title, date: i.date, allDay: i.allDay,
+      start: i.allDay ? '' : i.start, end: i.allDay ? '' : i.end,
+      color: i.color, notes: i.notes, alsoTask: false, remind: i.remind,
+    };
+    const changed = {};
+    Object.keys(form).forEach((k) => { if (form[k] !== before[k]) changed[k] = form[k]; });
+    const ruleChanged = repeat !== i.repeat || until !== i.repeatUntil;
+    if (!Object.keys(changed).length && !ruleChanged) { onClose(); return; }
+
+    let scope = 'all';
+    if (!ruleChanged) {
+      scope = await confirm({
+        title: 'Edit repeating event',
+        message: 'Apply your changes to:',
+        choices: [
+          { label: 'This event only', value: 'this' },
+          { label: 'All events', value: 'all' },
+        ],
+      });
+      if (!scope) return;
+    }
+
+    if (scope === 'this') {
+      onSave({
+        ...series,
+        overrides: { ...(series.overrides || {}), [occDate]: { ...(series.overrides?.[occDate] || {}), ...changed } },
+      });
+      onClose();
+      return;
+    }
+
+    // All events
+    const { date: newDate, ...rest } = changed;
+    const delta = newDate ? dayDiff(i.date, newDate) : 0;
+    const next = { ...series, ...rest };
+    let overrides = { ...(series.overrides || {}) };
+    if (delta) {
+      next.date = toDateKey(addDays(parseKey(series.date), delta));
+      if (series.repeatUntil) next.repeatUntil = toDateKey(addDays(parseKey(series.repeatUntil), delta));
+      next.skip = [];
+      overrides = {};
+    } else if (overrides[occDate]) {
+      const o = { ...overrides[occDate] };
+      Object.keys(rest).forEach((k) => delete o[k]);
+      if (Object.keys(o).length) overrides[occDate] = o; else delete overrides[occDate];
+    }
+    if (ruleChanged) {
+      next.skip = [];
+      overrides = {};
+      if (repeat) {
+        next.repeat = repeat;
+        next.repeatUntil = until || null;
+      }
+    }
+    if (ruleChanged && !repeat) {
+      delete next.repeat; delete next.repeatUntil; delete next.skip; delete next.overrides;
+    } else {
+      next.overrides = overrides;
+    }
+    onSave(next);
     onClose();
   };
 
   const handleDelete = async () => {
+    if (wasSeries) {
+      const scope = await confirm({
+        title: 'Delete repeating event',
+        choices: [
+          { label: 'This event only', value: 'this', destructive: true },
+          { label: 'All events', value: 'all', destructive: true },
+        ],
+      });
+      if (!scope) return;
+      if (scope === 'this') {
+        const overrides = { ...(series.overrides || {}) };
+        delete overrides[occDate];
+        onSave({ ...series, skip: [...(series.skip || []), occDate], overrides });
+      } else {
+        onDelete(series.id);
+      }
+      onClose();
+      return;
+    }
     const ok = await confirm({
       title: 'Delete this event?', confirmLabel: 'Delete', destructive: true,
     });
@@ -274,6 +381,51 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
           </>
         )}
 
+        <Row label="Repeat">
+          <select
+            value={repeat}
+            onChange={(e) => {
+              setRepeat(e.target.value);
+              if (!e.target.value) setRepeatUntil('');
+            }}
+            className="px-3 py-2 rounded-xl outline-none"
+            style={field}
+          >
+            {REPEAT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </Row>
+        {repeat && (
+          <Row label="End repeat">
+            <select
+              value={repeatUntil ? 'date' : 'never'}
+              onChange={(e) => setRepeatUntil(
+                e.target.value === 'date'
+                  ? toDateKey(addMonths(parseKey(date), repeat === 'yearly' ? 36 : 6))
+                  : ''
+              )}
+              className="px-3 py-2 rounded-xl outline-none"
+              style={field}
+            >
+              <option value="never">Never</option>
+              <option value="date">On date</option>
+            </select>
+          </Row>
+        )}
+        {repeat && repeatUntil && (
+          <Row label="Last day">
+            <input
+              type="date"
+              value={repeatUntil}
+              min={date}
+              onChange={(e) => setRepeatUntil(e.target.value)}
+              className="px-3 py-2 rounded-xl outline-none"
+              style={field}
+            />
+          </Row>
+        )}
+
         <Row label="Reminder">
           <select
             value={remind == null ? '' : String(remind)}
@@ -316,10 +468,16 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
           style={field}
         />
 
-        <Row label="Also make it a task">
-          <Switch on={alsoTask} onChange={setAlsoTask} label="Also make it a task" />
-        </Row>
-        {alsoTask && (
+        {repeat ? (
+          <p className="text-xs mb-4" style={{ color: theme.textSecondary }}>
+            Repeating events cannot be made into tasks yet.
+          </p>
+        ) : (
+          <Row label="Also make it a task">
+            <Switch on={alsoTask} onChange={setAlsoTask} label="Also make it a task" />
+          </Row>
+        )}
+        {alsoTask && !repeat && (
           <p className="text-xs -mt-1 mb-4" style={{ color: theme.textSecondary }}>
             It appears as a task on its day, once that week opens.
           </p>

@@ -7,6 +7,8 @@
 //   const ok = await confirm({ title, message, confirmLabel, cancelLabel, destructive });
 // It resolves true when the action button is tapped, false for anything else
 // (Cancel, tapping outside, Escape).
+// With choices: [{ label, value, destructive }] it shows those buttons stacked above
+// Cancel and resolves with the chosen value (or false).
 
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import { useTheme } from '../theme';
@@ -22,7 +24,7 @@ export function useConfirm() {
 function Dialog({ options, onResult }) {
   const theme = useTheme();
   const {
-    title, message, confirmLabel = 'OK', cancelLabel = 'Cancel', destructive = false,
+    title, message, confirmLabel = 'OK', cancelLabel = 'Cancel', destructive = false, choices,
   } = options;
 
   useEffect(() => {
@@ -55,22 +57,44 @@ function Dialog({ options, onResult }) {
             <p className="text-sm mt-1.5" style={{ color: theme.textSecondary }}>{message}</p>
           )}
         </div>
-        <div className="flex" style={{ borderTop: `1px solid ${theme.separator}` }}>
-          <button
-            onClick={() => onResult(false)}
-            className="flex-1 py-3.5 text-base font-medium active:opacity-60"
-            style={{ color: theme.textSecondary, borderRight: `1px solid ${theme.separator}` }}
-          >
-            {cancelLabel}
-          </button>
-          <button
-            onClick={() => onResult(true)}
-            className="flex-1 py-3.5 text-base font-semibold active:opacity-60"
-            style={{ color: destructive ? theme.delete : theme.textPrimary }}
-          >
-            {confirmLabel}
-          </button>
-        </div>
+        {choices ? (
+          <div style={{ borderTop: `1px solid ${theme.separator}` }}>
+            {choices.map((c) => (
+              <button
+                key={c.value}
+                onClick={() => onResult(c.value)}
+                className="w-full py-3.5 text-base font-semibold active:opacity-60"
+                style={{ color: c.destructive ? theme.delete : theme.textPrimary, borderBottom: `1px solid ${theme.separator}` }}
+              >
+                {c.label}
+              </button>
+            ))}
+            <button
+              onClick={() => onResult(false)}
+              className="w-full py-3.5 text-base font-medium active:opacity-60"
+              style={{ color: theme.textSecondary }}
+            >
+              {cancelLabel}
+            </button>
+          </div>
+        ) : (
+          <div className="flex" style={{ borderTop: `1px solid ${theme.separator}` }}>
+            <button
+              onClick={() => onResult(false)}
+              className="flex-1 py-3.5 text-base font-medium active:opacity-60"
+              style={{ color: theme.textSecondary, borderRight: `1px solid ${theme.separator}` }}
+            >
+              {cancelLabel}
+            </button>
+            <button
+              onClick={() => onResult(true)}
+              className="flex-1 py-3.5 text-base font-semibold active:opacity-60"
+              style={{ color: destructive ? theme.delete : theme.textPrimary }}
+            >
+              {confirmLabel}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

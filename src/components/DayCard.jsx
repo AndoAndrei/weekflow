@@ -71,7 +71,7 @@ export default function DayCard({ date, tasks, events = [], onEventClick, onTogg
       <div>
         {events.map((ev) => (
           <button
-            key={ev.id}
+            key={ev.id + ev.date}
             onClick={() => onEventClick && onEventClick(ev)}
             className="flex items-stretch gap-3 px-3 py-2 text-left active:opacity-60 rounded-xl"
             style={{ width: 'calc(100% - 16px)', margin: '4px 8px', backgroundColor: eventTint(ev.color, theme.isDark) }}

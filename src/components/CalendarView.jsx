@@ -11,7 +11,7 @@ import { useTheme } from '../theme';
 import { toDateKey, todayKey, getWeekDays } from '../utils/weekUtils';
 import {
   addDays, addMonths, monthGrid, parseKey, eventsOn, timeLabel, compareEvents, isEventTask,
-  eventColor, eventTint, searchEvents,
+  eventColor, eventTint, searchEvents, expandEvents, seriesRepresentative, repeatLabel,
 } from '../utils/calendarUtils';
 
 const MODES = [['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['upcoming', 'List']];
@@ -76,7 +76,9 @@ export default function CalendarView({
     >
       <span className="rounded-full flex-shrink-0" style={{ width: 4, minHeight: 36, backgroundColor: eventColor(ev.color, theme.isDark) }} />
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-semibold" style={{ color: theme.textSecondary }}>{timeLabel(ev)}</span>
+        <span className="block text-xs font-semibold" style={{ color: theme.textSecondary }}>
+          {timeLabel(ev)}{ev.repeat ? ` · ${repeatLabel(ev)}` : ''}
+        </span>
         <span className="block text-base font-medium truncate" style={{ color: theme.textPrimary }}>{ev.title}</span>
         {ev.notes && (
           <span className="block text-xs truncate" style={{ color: theme.textSecondary }}>{ev.notes}</span>
@@ -120,7 +122,7 @@ export default function CalendarView({
     }
     return (
       <>
-        {evs.map((ev) => <EventRow key={ev.id} ev={ev} />)}
+        {evs.map((ev) => <EventRow key={ev.id + ev.date} ev={ev} />)}
         {tks.map((t) => <TaskLine key={t.id} task={t} />)}
       </>
     );
@@ -229,7 +231,8 @@ export default function CalendarView({
   const renderDay = () => <Card><DayList dateKey={cursorKey} /></Card>;
 
   const renderUpcoming = () => {
-    const list = events.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date) || compareEvents(a, b));
+    const list = expandEvents(events, today, toDateKey(addDays(new Date(), 90)))
+      .sort((a, b) => a.date.localeCompare(b.date) || compareEvents(a, b));
     if (!list.length) {
       return <p className="text-center text-sm pt-10" style={{ color: theme.textTertiary }}>Nothing coming up</p>;
     }
@@ -247,7 +250,7 @@ export default function CalendarView({
             <p className="text-xs font-bold uppercase tracking-wide mb-2 px-1" style={{ color: theme.textSecondary }}>
               {g.date === today ? 'Today' : g.date === tomorrow ? 'Tomorrow' : fmtLong(parseKey(g.date))}
             </p>
-            <Card>{g.items.map((ev) => <EventRow key={ev.id} ev={ev} />)}</Card>
+            <Card>{g.items.map((ev) => <EventRow key={ev.id + ev.date} ev={ev} />)}</Card>
           </div>
         ))}
       </div>
@@ -258,7 +261,7 @@ export default function CalendarView({
     if (!query.trim()) {
       return <p className="text-center text-sm pt-10" style={{ color: theme.textTertiary }}>Search event titles and notes</p>;
     }
-    const found = searchEvents(events, query);
+    const found = searchEvents(events, query).map((e) => seriesRepresentative(e, today));
     if (!found.length) {
       return <p className="text-center text-sm pt-10" style={{ color: theme.textTertiary }}>No events found</p>;
     }
@@ -282,7 +285,7 @@ export default function CalendarView({
             <p className="text-xs font-bold uppercase tracking-wide mb-2 px-1" style={{ color: theme.textSecondary }}>
               {g.date === today ? 'Today' : fmtLong(parseKey(g.date)) + ' ' + parseKey(g.date).getFullYear()}
             </p>
-            <Card>{g.items.map((ev) => <EventRow key={ev.id} ev={ev} />)}</Card>
+            <Card>{g.items.map((ev) => <EventRow key={ev.id + ev.date} ev={ev} />)}</Card>
           </div>
         ))}
       </div>
