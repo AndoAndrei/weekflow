@@ -10,6 +10,7 @@ import { EVENT_COLORS, DEFAULT_COLOR, eventColor } from '../utils/calendarUtils'
 import { todayKey } from '../utils/weekUtils';
 import { REMIND_OPTIONS, DEFAULT_REMIND } from '../utils/reminderUtils';
 import useSheetDrag from '../hooks/useSheetDrag';
+import { useConfirm } from './ConfirmDialog';
 import { parseQuickAdd, quickAddPreview } from '../utils/quickAdd';
 
 function Row({ label, children }) {
@@ -114,9 +115,13 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   };
 
   // Closing with changes asks first, an untouched sheet just closes
+  const confirm = useConfirm();
   const { requestClose, sheetStyle, backdropStyle, handleProps } = useSheetDrag({
     onClose,
-    canClose: () => !isDirty() || window.confirm(editing ? 'Discard your changes?' : 'Discard this event?'),
+    canClose: () => !isDirty() || confirm({
+      title: editing ? 'Discard your changes?' : 'Discard this event?',
+      confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true,
+    }),
   });
 
   const handleBackdrop = (e) => { if (e.target === e.currentTarget) requestClose(); };
@@ -141,8 +146,11 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
     onClose();
   };
 
-  const handleDelete = () => {
-    if (window.confirm('Delete this event?')) {
+  const handleDelete = async () => {
+    const ok = await confirm({
+      title: 'Delete this event?', confirmLabel: 'Delete', destructive: true,
+    });
+    if (ok) {
       onDelete(event.id);
       onClose();
     }
