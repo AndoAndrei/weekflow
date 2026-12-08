@@ -3,8 +3,9 @@
 // Author: Andrei Ando
 //
 // Swipe down on a sheet's handle to close it. A short drag snaps back.
-// canClose() may return false (for example after the person declines
-// "Discard this event?"), and then the sheet snaps back and stays open.
+// canClose() returns true to close straight away, or a promise that resolves
+// true or false (for example the answer to "Discard this event?"). On false
+// the sheet snaps back and stays open.
 
 import { useState, useRef, useCallback } from 'react';
 
@@ -17,8 +18,14 @@ export default function useSheetDrag({ onClose, canClose }) {
   const start = useRef({ y: 0, t: 0 });
 
   // Ask first, then slide out and close. Used by swipe, backdrop tap and buttons.
-  const requestClose = useCallback(() => {
-    if (canClose && !canClose()) { setPhase('snap'); setDy(0); return; }
+  const requestClose = useCallback(async () => {
+    const answer = canClose ? canClose() : true;
+    if (answer !== true) {
+      // Sheet returns to rest while the question is on screen
+      setPhase('snap');
+      setDy(0);
+      if (!(await answer)) return;
+    }
     setPhase('out');
     setDy(window.innerHeight);
     setTimeout(onClose, 200);
