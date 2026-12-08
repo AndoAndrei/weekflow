@@ -2,7 +2,7 @@
 // WeekFlow
 // Author: Andrei Ando
 
-import { getWeekStart } from './weekUtils';
+import { getWeekStart, toDateKey } from './weekUtils';
 
 export const EVENT_COLORS = ['#FF3B30', '#FF9500', '#FFD60A', '#34C759', '#0A84FF', '#AF52DE'];
 export const DEFAULT_COLOR = '#0A84FF';
@@ -65,7 +65,98 @@ export function compareEvents(a, b) {
 }
 
 export function eventsOn(events, dateKey) {
-  return events.filter((e) => e.date === dateKey).sort(compareEvents);
+  return expandEvents(events, dateKey, dateKey).sort(compareEvents);
+}
+
+// ---- Repeating events ----
+// A series is one stored event with repeat set to daily, weekly, monthly or yearly.
+//   date         first occurrence
+//   repeatUntil  last allowed date, or null for no end
+//   skip         dates (original occurrence dates) that were deleted
+//   overrides    { "YYYY-MM-DD": { ...changed fields } } for edited single occurrences
+// Weekly keeps the weekday, monthly the day number (clamped to the month end),
+// yearly the day and month (29 Feb becomes 28 Feb).
+
+export const REPEAT_OPTIONS = [
+  { value: '', label: 'Never' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'monthly', label: 'Every month' },
+  { value: 'yearly', label: 'Every year' },
+];
+const REPEAT_LABELS = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
+export const repeatLabel = (ev) => REPEAT_LABELS[ev.repeat] || '';
+
+/** Original occurrence dates of an event between two keys (inclusive) */
+export function seriesDates(ev, fromKey, toKey) {
+  const out = [];
+  if (!ev.repeat) {
+    if (ev.date >= fromKey && ev.date <= toKey) out.push(ev.date);
+    return out;
+  }
+  const lastKey = ev.repeatUntil && ev.repeatUntil < toKey ? ev.repeatUntil : toKey;
+  const from = fromKey > ev.date ? fromKey : ev.date;
+  if (from > lastKey) return out;
+  const start = parseKey(ev.date);
+  if (ev.repeat === 'daily' || ev.repeat === 'weekly') {
+    const step = ev.repeat === 'daily' ? 1 : 7;
+    const diff = Math.round((parseKey(from) - start) / 86400000);
+    const n = Math.ceil(diff / step);
+    for (let d = addDays(start, n * step); toDateKey(d) <= lastKey; d = addDays(d, step)) {
+      out.push(toDateKey(d));
+    }
+  } else {
+    const per = ev.repeat === 'monthly' ? 1 : 12;
+    const f = parseKey(from);
+    const months = (f.getFullYear() - start.getFullYear()) * 12 + f.getMonth() - start.getMonth();
+    for (let k = Math.max(0, Math.floor(months / per) - 1); k < 5000; k++) {
+      const key = toDateKey(addMonths(start, k * per));
+      if (key > lastKey) break;
+      if (key >= from) out.push(key);
+    }
+  }
+  return out;
+}
+
+/**
+ * Turns stored events into the occurrences shown between two keys.
+ * A one-off event is returned as it is. An occurrence of a series is a copy
+ * with date set to the day shown, occDate the original date and series the stored event.
+ */
+export function expandEvents(events, fromKey, toKey) {
+  const out = [];
+  events.forEach((ev) => {
+    if (!ev.repeat) {
+      if (ev.date >= fromKey && ev.date <= toKey) out.push(ev);
+      return;
+    }
+    const skip = new Set(ev.skip || []);
+    const ov = ev.overrides || {};
+    const dates = new Set(seriesDates(ev, fromKey, toKey));
+    // an occurrence moved into this range from a date outside it
+    Object.keys(ov).forEach((d) => {
+      if (d >= ev.date && (!ev.repeatUntil || d <= ev.repeatUntil)) dates.add(d);
+    });
+    dates.forEach((d) => {
+      if (skip.has(d)) return;
+      const o = ov[d] || {};
+      const shown = o.date || d;
+      if (shown < fromKey || shown > toKey) return;
+      out.push({ ...ev, ...o, id: ev.id, date: shown, occDate: d, series: ev });
+    });
+  });
+  return out;
+}
+
+/** The next occurrence of a series (or the last one if it has ended), for search results */
+export function seriesRepresentative(ev, todayStr) {
+  if (!ev.repeat) return ev;
+  const t = parseKey(todayStr);
+  const byDate = (a, b) => a.date.localeCompare(b.date);
+  const next = expandEvents([ev], todayStr, toDateKey(addDays(t, 800))).sort(byDate)[0];
+  if (next) return next;
+  const past = expandEvents([ev], toDateKey(addDays(t, -800)), toDateKey(addDays(t, -1))).sort(byDate);
+  return past[past.length - 1] || { ...ev, occDate: ev.date, series: ev };
 }
 
 /**
