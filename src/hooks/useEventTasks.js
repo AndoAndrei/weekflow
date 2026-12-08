@@ -36,7 +36,7 @@ export default function useEventTasks({
     if (!eventsReady || !tasksReady) return;
     const today = todayKey();
     events.forEach((ev) => {
-      if (!ev.alsoTask || ev.taskCreated) return;
+      if (!ev.alsoTask || ev.repeat || ev.taskCreated) return;
       if (!weekKeys.has(ev.date) || ev.date < today) return;
       const mark = `${ev.id}:${ev.date}`;
       if (handled.current.has(mark)) return;
@@ -53,7 +53,7 @@ export default function useEventTasks({
     const inWeek = weekKeys.has(ev.date);
     const next = { ...ev, taskCreated: !!previous?.taskCreated };
 
-    if (!ev.alsoTask) {
+    if (!ev.alsoTask || ev.repeat) {
       removeTaskById(taskId);
       next.taskCreated = false;
     } else if (taskExists) {
