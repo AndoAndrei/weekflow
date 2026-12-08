@@ -6,6 +6,9 @@
 // The time is worked out here from this device's local clock, so the Worker
 // never has to deal with time zones. All-day events count from 09:00.
 
+import { expandEvents, addDays } from './calendarUtils';
+import { toDateKey } from './weekUtils';
+
 export const REMIND_OPTIONS = [
   { value: '', label: 'None' },
   { value: '0', label: 'At time of event' },
@@ -38,3 +41,30 @@ function leadText(min) {
 export function reminderBody(ev) {
   return `${leadText(ev.remind)} · ${ev.allDay ? 'all day' : ev.start}`;
 }
+
+// ---- Repeating events ----
+// A series gets one reminder doc per upcoming occurrence, the next REMINDERS_AHEAD of them.
+// Doc id: {uid}_{eventId}_{occurrence date}. A one-off event keeps {uid}_{eventId}.
+// The app tops these up whenever it opens, so a series never runs dry while it is used.
+
+export const REMINDERS_AHEAD = 14;
+
+/** The id part after "{uid}_" for a reminder doc */
+export const reminderKey = (eventId, occDate) => (occDate ? `${eventId}_${occDate}` : eventId);
+
+/** The next occurrences of a series that still have a reminder to send */
+export function upcomingReminders(ev, now = Date.now(), count = REMINDERS_AHEAD) {
+  if (!ev || !ev.repeat || ev.remind == null) return [];
+  const today = new Date(now);
+  return expandEvents([ev], toDateKey(addDays(today, -1)), toDateKey(addDays(today, 800)))
+    .map((occ) => ({ key: reminderKey(ev.id, occ.occDate), occ, sendAt: reminderSendAt(occ) }))
+    .filter((r) => r.sendAt != null && r.sendAt > now)
+    .sort((a, b) => a.sendAt - b.sendAt)
+    .slice(0, count);
+}
+
+/** Changes whenever something that affects a series' reminders changes */
+export const reminderSig = (ev) => JSON.stringify([
+  ev.title, ev.date, ev.allDay, ev.start, ev.end, ev.remind, ev.repeat, ev.repeatUntil,
+  ev.skip || [], ev.overrides || {},
+]);
