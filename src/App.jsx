@@ -50,26 +50,44 @@ function Planner({ user, onSignOut }) {
     upsertEventTask, removeTaskById, saveEvent, patchEvent, deleteEvent,
   });
 
-  const { syncReminder, removeReminder, sendTest } = useReminders(user.uid);
+  const { syncReminder, removeReminder, topUpReminders, sendTest } = useReminders(user.uid);
   const handleSaveEvent = useCallback((ev) => {
+    const previous = events.find((e) => e.id === ev.id);
     saveEventWithTask(ev);
-    syncReminder(ev);
-  }, [saveEventWithTask, syncReminder]);
+    syncReminder(ev, previous);
+  }, [events, saveEventWithTask, syncReminder]);
   const handleDeleteEvent = useCallback((id) => {
+    const previous = events.find((e) => e.id === id);
     deleteEventWithTask(id);
-    removeReminder(id);
-  }, [deleteEventWithTask, removeReminder]);
+    removeReminder(id, previous);
+  }, [events, deleteEventWithTask, removeReminder]);
+
+  // Keep repeating events topped up with their next reminders (on open, on change, on return to the app)
+  const eventsRef = useRef(events);
+  eventsRef.current = events;
+  useEffect(() => {
+    if (eventsReady) topUpReminders(events);
+  }, [events, eventsReady, topUpReminders]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && eventsReady) topUpReminders(eventsRef.current);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [eventsReady, topUpReminders]);
 
   // Restore from a backup file. Events are replaced only when the backup has them.
   const handleRestore = useCallback((importedTasks, importedEvents) => {
     let finalEvents = events;
     if (importedEvents) {
       const removedIds = restoreEvents(importedEvents);
-      removedIds.forEach(removeReminder);
+      removedIds.forEach((id) => removeReminder(id, events.find((e) => e.id === id)));
       const before = new Map(events.map((e) => [e.id, e]));
       importedEvents.forEach((ev) => {
         // Rebuild the reminder doc; skip events that never had one
-        if (ev.remind != null || before.get(ev.id)?.remind != null) syncReminder(ev);
+        if (ev.remind != null || before.get(ev.id)?.remind != null || ev.repeat || before.get(ev.id)?.repeat) {
+          syncReminder(ev, before.get(ev.id));
+        }
       });
       finalEvents = importedEvents;
     }
