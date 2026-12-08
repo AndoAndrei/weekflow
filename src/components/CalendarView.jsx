@@ -6,12 +6,12 @@
 // Events and tasks show side by side. Tasks made from events are hidden here
 // because the event itself is already shown.
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useTheme } from '../theme';
 import { toDateKey, todayKey, getWeekDays } from '../utils/weekUtils';
 import {
   addDays, addMonths, monthGrid, parseKey, eventsOn, timeLabel, compareEvents, isEventTask,
-  eventColor, eventTint,
+  eventColor, eventTint, searchEvents,
 } from '../utils/calendarUtils';
 
 const MODES = [['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['upcoming', 'List']];
@@ -29,6 +29,15 @@ export default function CalendarView({
   const cursorKey = toDateKey(cursor);
   const today = todayKey();
 
+  // Search: matches title and notes of events (not tasks)
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef(null);
+  useEffect(() => {
+    if (searching) searchRef.current?.focus();
+  }, [searching]);
+  const closeSearch = () => { setSearching(false); setQuery(''); };
+
   const calTasks = useMemo(() => tasks.filter((t) => !isEventTask(t)), [tasks]);
   const tasksOn = (key) =>
     calTasks
@@ -42,6 +51,7 @@ export default function CalendarView({
   };
 
   const title = (() => {
+    if (searching) return 'Search';
     if (mode === 'month') return cursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     if (mode === 'week') {
       const days = getWeekDays(cursor);
@@ -238,6 +248,50 @@ export default function CalendarView({
     );
   };
 
+  const renderSearch = () => {
+    if (!query.trim()) {
+      return <p className="text-center text-sm pt-10" style={{ color: theme.textTertiary }}>Search event titles and notes</p>;
+    }
+    const found = searchEvents(events, query);
+    if (!found.length) {
+      return <p className="text-center text-sm pt-10" style={{ color: theme.textTertiary }}>No events found</p>;
+    }
+    const byDate = (a, b) => a.date.localeCompare(b.date) || compareEvents(a, b);
+    const coming = found.filter((e) => e.date >= today).sort(byDate);
+    const past = found.filter((e) => e.date < today).sort((a, b) => byDate(b, a));
+    const group = (list) => {
+      const groups = [];
+      list.forEach((ev) => {
+        const last = groups[groups.length - 1];
+        if (last && last.date === ev.date) last.items.push(ev);
+        else groups.push({ date: ev.date, items: [ev] });
+      });
+      return groups;
+    };
+    const section = (label, list) => list.length > 0 && (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm font-bold px-1" style={{ color: theme.textPrimary }}>{label}</p>
+        {group(list).map((g) => (
+          <div key={g.date}>
+            <p className="text-xs font-bold uppercase tracking-wide mb-2 px-1" style={{ color: theme.textSecondary }}>
+              {g.date === today ? 'Today' : fmtLong(parseKey(g.date)) + ' ' + parseKey(g.date).getFullYear()}
+            </p>
+            <Card>{g.items.map((ev) => <EventRow key={ev.id} ev={ev} />)}</Card>
+          </div>
+        ))}
+      </div>
+    );
+    return (
+      <div className="flex flex-col gap-6">
+        <p className="text-xs px-1" style={{ color: theme.textSecondary }}>
+          {found.length} {found.length === 1 ? 'event' : 'events'}
+        </p>
+        {section('Upcoming', coming)}
+        {section('Past', past)}
+      </div>
+    );
+  };
+
   const navBtn = {
     width: 36, height: 36, backgroundColor: theme.surfaceAlt, color: theme.textSecondary,
   };
@@ -262,7 +316,7 @@ export default function CalendarView({
           <div className="flex items-center justify-between mb-3">
             <h1 className="text-2xl font-bold truncate" style={{ letterSpacing: '-0.4px' }}>{title}</h1>
             <div className="flex items-center gap-2 flex-shrink-0">
-              {mode !== 'upcoming' && (
+              {mode !== 'upcoming' && !searching && (
                 <>
                   <button onClick={() => step(-1)} className="rounded-full flex items-center justify-center" style={navBtn} aria-label="Previous">
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -285,22 +339,71 @@ export default function CalendarView({
             </div>
           </div>
 
-          <div className="flex rounded-xl p-0.5" style={{ backgroundColor: theme.surfaceAlt }}>
-            {MODES.map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setMode(id)}
-                className="flex-1 py-1.5 rounded-lg text-sm font-semibold"
-                style={{
-                  backgroundColor: mode === id ? theme.surface : 'transparent',
-                  color: mode === id ? theme.textPrimary : theme.textSecondary,
-                  boxShadow: mode === id ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
-                }}
-              >
-                {label}
+          {searching ? (
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                    if (e.key === 'Escape') closeSearch();
+                  }}
+                  placeholder="Search events"
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  className="w-full pl-4 pr-10 py-2.5 rounded-xl outline-none"
+                  style={{
+                    backgroundColor: theme.surfaceAlt, color: theme.textPrimary, fontSize: 17,
+                    border: `1px solid ${theme.border}`, WebkitAppearance: 'none', appearance: 'none',
+                  }}
+                />
+                {query && (
+                  <button
+                    onClick={() => { setQuery(''); searchRef.current?.focus(); }}
+                    aria-label="Clear search"
+                    className="absolute right-1 top-1/2 flex items-center justify-center"
+                    style={{ width: 36, height: 36, transform: 'translateY(-50%)', color: theme.textSecondary }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                  </button>
+                )}
+              </div>
+              <button onClick={closeSearch} className="text-base font-medium px-1 flex-shrink-0" style={{ color: theme.accent }}>
+                Cancel
               </button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="flex flex-1 min-w-0 rounded-xl p-0.5" style={{ backgroundColor: theme.surfaceAlt }}>
+              {MODES.map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setMode(id)}
+                  className="flex-1 py-1.5 rounded-lg text-sm font-semibold"
+                  style={{
+                    backgroundColor: mode === id ? theme.surface : 'transparent',
+                    color: mode === id ? theme.textPrimary : theme.textSecondary,
+                    boxShadow: mode === id ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              </div>
+              <button
+                onClick={() => setSearching(true)}
+                aria-label="Search events"
+                className="rounded-full flex items-center justify-center flex-shrink-0"
+                style={navBtn}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.8" stroke="currentColor" strokeWidth="1.8" /><path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -310,10 +413,11 @@ export default function CalendarView({
             Events cannot sync right now.
           </div>
         )}
-        {mode === 'month' && renderMonth()}
-        {mode === 'week' && renderWeek()}
-        {mode === 'day' && renderDay()}
-        {mode === 'upcoming' && renderUpcoming()}
+        {searching && renderSearch()}
+        {!searching && mode === 'month' && renderMonth()}
+        {!searching && mode === 'week' && renderWeek()}
+        {!searching && mode === 'day' && renderDay()}
+        {!searching && mode === 'upcoming' && renderUpcoming()}
       </main>
 
       <button
