@@ -68,6 +68,19 @@ export function eventsOn(events, dateKey) {
   return events.filter((e) => e.date === dateKey).sort(compareEvents);
 }
 
+/**
+ * Events whose title or notes contain every word typed (any order, any case).
+ * Returns [] for an empty query.
+ */
+export function searchEvents(events, query) {
+  const words = (query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return events.filter((e) => {
+    const text = `${e.title || ''} ${e.notes || ''}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
 /** "All day", "09:00 - 10:30" or "09:00" */
 export function timeLabel(ev) {
   if (ev.allDay) return 'All day';
