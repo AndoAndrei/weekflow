@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../theme';
 import useSheetDrag from '../hooks/useSheetDrag';
+import { useConfirm } from './ConfirmDialog';
 import { getWeekDays, toDateKey, todayKey, dayName } from '../utils/weekUtils';
 
 export default function AddTaskSheet({ defaultDate, onAdd, onClose }) {
@@ -15,9 +16,12 @@ export default function AddTaskSheet({ defaultDate, onAdd, onClose }) {
   const weekDays = getWeekDays();
 
   // Closing with a typed title asks first, an empty sheet just closes
+  const confirm = useConfirm();
   const { requestClose, sheetStyle, backdropStyle, handleProps } = useSheetDrag({
     onClose,
-    canClose: () => !title.trim() || window.confirm('Discard this task?'),
+    canClose: () => !title.trim() || confirm({
+      title: 'Discard this task?', confirmLabel: 'Discard', cancelLabel: 'Keep editing', destructive: true,
+    }),
   });
 
   useEffect(() => {

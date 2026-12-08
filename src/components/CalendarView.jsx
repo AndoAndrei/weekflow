@@ -36,6 +36,12 @@ export default function CalendarView({
   useEffect(() => {
     if (searching) searchRef.current?.focus();
   }, [searching]);
+  const [closing, setClosing] = useState(false);
+  const closeCalendar = () => {
+    if (closing) return;
+    setClosing(true);
+    setTimeout(onClose, 180);
+  };
   const closeSearch = () => { setSearching(false); setQuery(''); };
 
   const calTasks = useMemo(() => tasks.filter((t) => !isEventTask(t)), [tasks]);
@@ -298,7 +304,7 @@ export default function CalendarView({
 
   return (
     <div
-      className="fixed inset-0 overflow-y-auto"
+      className={`fixed inset-0 overflow-y-auto ${closing ? 'calendar-exit' : 'calendar-enter'}`}
       style={{ zIndex: 45, backgroundColor: theme.bg, color: theme.textPrimary }}
     >
       <header
@@ -333,7 +339,7 @@ export default function CalendarView({
                   </button>
                 </>
               )}
-              <button onClick={onClose} className="rounded-full flex items-center justify-center" style={navBtn} aria-label="Close calendar">
+              <button onClick={closeCalendar} className="rounded-full flex items-center justify-center" style={navBtn} aria-label="Close calendar">
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
               </button>
             </div>
@@ -413,11 +419,13 @@ export default function CalendarView({
             Events cannot sync right now.
           </div>
         )}
-        {searching && renderSearch()}
-        {!searching && mode === 'month' && renderMonth()}
-        {!searching && mode === 'week' && renderWeek()}
-        {!searching && mode === 'day' && renderDay()}
-        {!searching && mode === 'upcoming' && renderUpcoming()}
+        <div key={searching ? 'search' : mode} className="view-fade">
+          {searching && renderSearch()}
+          {!searching && mode === 'month' && renderMonth()}
+          {!searching && mode === 'week' && renderWeek()}
+          {!searching && mode === 'day' && renderDay()}
+          {!searching && mode === 'upcoming' && renderUpcoming()}
+        </div>
       </main>
 
       <button

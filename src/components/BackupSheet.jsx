@@ -5,9 +5,11 @@
 import React, { useRef, useState } from 'react';
 import { exportBackup, readBackup, getLastBackupMeta } from '../utils/storage';
 import { useTheme } from '../theme';
+import { useConfirm } from './ConfirmDialog';
 
 export default function BackupSheet({ tasks, events, eventsReady, onRestore, onClose }) {
   const theme = useTheme();
+  const confirm = useConfirm();
   const fileInputRef = useRef(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState(null);
@@ -37,9 +39,12 @@ export default function BackupSheet({ tasks, events, eventsReady, onRestore, onC
         return;
       }
       const message = withEvents
-        ? `This will replace your current ${tasks.length} task(s) and ${eventCount} event(s) with ${imported.tasks.length} task(s) and ${imported.events.length} event(s) from the backup. Continue?`
-        : `This will replace your current ${tasks.length} task(s) with ${imported.tasks.length} task(s) from the backup. ${imported.events === null ? 'This backup has no events, so your events stay as they are. ' : ''}Continue?`;
-      if (window.confirm(message)) {
+        ? `This will replace your current ${tasks.length} task(s) and ${eventCount} event(s) with ${imported.tasks.length} task(s) and ${imported.events.length} event(s) from the backup.`
+        : `This will replace your current ${tasks.length} task(s) with ${imported.tasks.length} task(s) from the backup.${imported.events === null ? ' This backup has no events, so your events stay as they are.' : ''}`;
+      const ok = await confirm({
+        title: 'Restore this backup?', message, confirmLabel: 'Replace', destructive: true,
+      });
+      if (ok) {
         onRestore(imported.tasks, withEvents ? imported.events : null);
         setImportSuccess(true);
       }
