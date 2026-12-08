@@ -17,7 +17,7 @@ import { ConfirmProvider } from './components/ConfirmDialog';
 import useEvents from './hooks/useEvents';
 import useEventTasks from './hooks/useEventTasks';
 import useReminders from './hooks/useReminders';
-import { eventTaskId, isEventTask } from './utils/calendarUtils';
+import { eventTaskId, isEventTask, expandEvents } from './utils/calendarUtils';
 import useTasks from './hooks/useTasks';
 import useDarkMode from './hooks/useDarkMode';
 import { ThemeContext, light, dark } from './theme';
@@ -90,8 +90,8 @@ function Planner({ user, onSignOut }) {
 
   // Events shown on a day card. One that already became a task is shown as the task.
   const eventsForDay = (key) =>
-    events
-      .filter((e) => e.date === key && !(e.alsoTask && tasks.some((t) => t.id === eventTaskId(e.id))))
+    expandEvents(events, key, key)
+      .filter((e) => !(e.alsoTask && !e.repeat && tasks.some((t) => t.id === eventTaskId(e.id))))
       .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || (a.start || '').localeCompare(b.start || ''));
 
   // Offer to import tasks saved on this device before sync existed
