@@ -4,7 +4,8 @@
 //
 // Turns a typed line like "Dentist Friday 3pm" into event fields.
 // Uses chrono-node (English, UK date order). Only the first date or time
-// found is used. Nothing is saved here, the form is just filled in.
+// found is used. Also understands repeats ("daily", "every Monday", "monthly") and
+// a reminder ("remind me 1 hour before"). Nothing is saved here, the form is just filled in.
 
 import { en } from 'chrono-node';
 import { toDateKey } from './weekUtils.js';
@@ -31,7 +32,7 @@ function tidyTitle(before, after) {
  * date is "YYYY-MM-DD" or null when no date or time was found.
  * start and end are "HH:MM" and only meaningful when allDay is false.
  */
-export function parseQuickAdd(text, now = new Date()) {
+function parseDate(text, now) {
   const raw = (text || '').trim();
   const empty = { title: raw, date: null, allDay: false, start: null, end: null, found: false };
   if (!raw) return empty;
@@ -65,12 +66,97 @@ export function parseQuickAdd(text, now = new Date()) {
   return out;
 }
 
+// ---- Repeats and reminders ----
+const WEEKDAY = '(mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)';
+const REPEAT_WORDS = {
+  day: 'daily', week: 'weekly', month: 'monthly', year: 'yearly',
+  daily: 'daily', weekly: 'weekly', monthly: 'monthly', yearly: 'yearly', annually: 'yearly',
+};
+const REMIND_RE = new RegExp(
+  '\\bremind(?:er)?(?:\\s+me)?\\s+(?:'
+  + '(half an hour|(\\d+|an?|one)\\s*(min(?:ute)?s?|h(?:ours?|rs?)?|days?))\\s+before'
+  + '|(at\\s+the\\s+time|at\\s+time|on\\s+time)'
+  + '|(the\\s+day\\s+before)'
+  + ')',
+  'i'
+);
+const ALLOWED_REMIND = [0, 5, 10, 15, 30, 60, 1440]; // matches the Reminder choices in the form
+
+function reminderMinutes(m) {
+  if (m[4]) return 0;
+  if (m[5]) return 1440;
+  if (/half/i.test(m[1])) return 30;
+  const n = /^\d+$/.test(m[2]) ? parseInt(m[2], 10) : 1;
+  const unit = m[3].toLowerCase();
+  if (unit.startsWith('m')) return n;
+  if (unit.startsWith('h')) return n * 60;
+  return n * 1440;
+}
+
+// Pulls a repeat word and a reminder phrase out of the line
+function extractExtras(text) {
+  let t = text;
+  let repeat = '';
+  let remind;
+
+  const rm = REMIND_RE.exec(t);
+  if (rm) {
+    const minutes = reminderMinutes(rm);
+    if (ALLOWED_REMIND.includes(minutes)) {
+      remind = minutes;
+      t = `${t.slice(0, rm.index)} ${t.slice(rm.index + rm[0].length)}`;
+    }
+  }
+
+  const wd = new RegExp(`\\bevery\\s+${WEEKDAY}\\b`, 'i').exec(t);
+  if (wd) {
+    repeat = 'weekly';
+    t = `${t.slice(0, wd.index)} ${wd[1]} ${t.slice(wd.index + wd[0].length)}`; // chrono reads the weekday
+  } else {
+    const rp = /\b(?:every\s+(day|week|month|year)|(daily|weekly|monthly|yearly|annually))\b/i.exec(t);
+    if (rp) {
+      repeat = REPEAT_WORDS[(rp[1] || rp[2]).toLowerCase()];
+      t = `${t.slice(0, rp.index)} ${t.slice(rp.index + rp[0].length)}`;
+    }
+  }
+  return { text: t.replace(/\s+/g, ' ').trim(), repeat, remind };
+}
+
+/**
+ * Returns { title, date, allDay, start, end, found, repeat, remind }.
+ * date is "YYYY-MM-DD" or null when no date or time was found.
+ * start and end are "HH:MM" and only meaningful when allDay is false.
+ * repeat is "" or daily, weekly, monthly, yearly. remind is minutes before, or undefined.
+ * A repeat word with no date means today, all day.
+ */
+export function parseQuickAdd(text, now = new Date()) {
+  const x = extractExtras((text || '').trim());
+  const p = parseDate(x.text, now);
+  const out = { ...p, repeat: x.repeat, remind: x.remind };
+  if (x.repeat && !p.found) {
+    out.date = toDateKey(now);
+    out.allDay = true;
+    out.found = true;
+  }
+  return out;
+}
+
+const REMIND_TEXT = {
+  0: 'at time of event', 5: '5 min before', 10: '10 min before', 15: '15 min before',
+  30: '30 min before', 60: '1 hour before', 1440: '1 day before',
+};
+
 /** Short text shown while typing, e.g. "Fri 11 Dec, 15:00 to 16:00" */
 export function quickAddPreview(p) {
-  if (!p.found) return '';
-  const [y, m, d] = p.date.split('-').map(Number);
-  const day = new Date(y, m - 1, d).toLocaleDateString('en-GB', {
-    weekday: 'short', day: 'numeric', month: 'short',
-  });
-  return p.allDay ? `${day}, all day` : `${day}, ${p.start} to ${p.end}`;
+  const parts = [];
+  if (p.found) {
+    const [y, m, d] = p.date.split('-').map(Number);
+    const day = new Date(y, m - 1, d).toLocaleDateString('en-GB', {
+      weekday: 'short', day: 'numeric', month: 'short',
+    });
+    parts.push(p.allDay ? `${day}, all day` : `${day}, ${p.start} to ${p.end}`);
+  }
+  if (p.repeat) parts.push(`repeats ${p.repeat}`);
+  if (p.remind !== undefined) parts.push(`reminder ${REMIND_TEXT[p.remind]}`);
+  return parts.join(' · ');
 }
