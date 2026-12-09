@@ -48,8 +48,9 @@ export function setLastBackupMeta(meta) {
 
 /**
  * Triggers a JSON file download the user can save to iCloud / Files.
- * Pass events to include them (backup version 3). Without events the file
- * is the old version 2 format.
+ * Pass events to include them (backup version 4, which adds repeating events).
+ * Without events the file is the old version 2 format.
+ * Versions 1 to 3 still restore: their events are one-off events.
  * Returns the backup meta.
  */
 export function exportBackup(tasks, events) {
@@ -58,7 +59,7 @@ export function exportBackup(tasks, events) {
   const withEvents = Array.isArray(events);
   const payload = {
     exportedAt: timestamp,
-    version: withEvents ? 3 : 2,
+    version: withEvents ? 4 : 2,
     tasks,
     ...(withEvents ? { events } : {}),
   };
@@ -79,7 +80,26 @@ export function exportBackup(tasks, events) {
   return meta;
 }
 
-// Keeps only usable events from a backup file
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const REPEATS = ['daily', 'weekly', 'monthly', 'yearly'];
+// Fields an edited single occurrence may change. Anything else in a backup is dropped.
+const OVERRIDE_FIELDS = ['title', 'date', 'allDay', 'start', 'end', 'color', 'notes', 'alsoTask', 'remind'];
+
+function cleanOverrides(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  Object.keys(raw).forEach((d) => {
+    const o = raw[d];
+    if (!DATE_RE.test(d) || !o || typeof o !== 'object') return;
+    const kept = {};
+    OVERRIDE_FIELDS.forEach((k) => { if (o[k] !== undefined) kept[k] = o[k]; });
+    if (kept.date !== undefined && !DATE_RE.test(kept.date)) delete kept.date;
+    if (Object.keys(kept).length) out[d] = kept;
+  });
+  return out;
+}
+
+// Keeps only usable events from a backup file, and tidies the repeat fields
 function cleanBackupEvents(list) {
   return list
     .filter(
@@ -90,9 +110,28 @@ function cleanBackupEvents(list) {
         !ev.id.includes('/') &&
         typeof ev.title === 'string' &&
         typeof ev.date === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(ev.date)
+        DATE_RE.test(ev.date)
     )
-    .map((ev) => ({ ...ev, remind: typeof ev.remind === 'number' ? ev.remind : null }));
+    .map((raw) => {
+      // series and occDate only exist on screen, never in a saved event
+      const { series, occDate, ...ev } = raw;
+      ev.remind = typeof ev.remind === 'number' ? ev.remind : null;
+      if (REPEATS.includes(ev.repeat)) {
+        ev.repeatUntil = typeof ev.repeatUntil === 'string' && DATE_RE.test(ev.repeatUntil) ? ev.repeatUntil : null;
+        ev.skip = Array.isArray(ev.skip) ? ev.skip.filter((d) => typeof d === 'string' && DATE_RE.test(d)) : [];
+        ev.overrides = cleanOverrides(ev.overrides);
+        ev.tasksCreated = Array.isArray(ev.tasksCreated)
+          ? ev.tasksCreated.filter((d) => typeof d === 'string' && DATE_RE.test(d))
+          : [];
+      } else {
+        delete ev.repeat;
+        delete ev.repeatUntil;
+        delete ev.skip;
+        delete ev.overrides;
+        delete ev.tasksCreated;
+      }
+      return ev;
+    });
 }
 
 /**
