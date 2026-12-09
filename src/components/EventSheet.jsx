@@ -150,7 +150,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
       end: allDay ? '' : safeEnd,
       color,
       notes: notes.trim(),
-      alsoTask: repeat ? false : alsoTask, // tasks for repeating events come later
+      alsoTask,
       remind,
     };
     const until = repeat && repeatUntil ? (repeatUntil < date ? date : repeatUntil) : '';
@@ -173,7 +173,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
     const before = {
       title: i.title, date: i.date, allDay: i.allDay,
       start: i.allDay ? '' : i.start, end: i.allDay ? '' : i.end,
-      color: i.color, notes: i.notes, alsoTask: false, remind: i.remind,
+      color: i.color, notes: i.notes, alsoTask: i.alsoTask, remind: i.remind,
     };
     const changed = {};
     Object.keys(form).forEach((k) => { if (form[k] !== before[k]) changed[k] = form[k]; });
@@ -468,16 +468,10 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
           style={field}
         />
 
-        {repeat ? (
-          <p className="text-xs mb-4" style={{ color: theme.textSecondary }}>
-            Repeating events cannot be made into tasks yet.
-          </p>
-        ) : (
-          <Row label="Also make it a task">
-            <Switch on={alsoTask} onChange={setAlsoTask} label="Also make it a task" />
-          </Row>
-        )}
-        {alsoTask && !repeat && (
+        <Row label="Also make it a task">
+          <Switch on={alsoTask} onChange={setAlsoTask} label="Also make it a task" />
+        </Row>
+        {alsoTask && (
           <p className="text-xs -mt-1 mb-4" style={{ color: theme.textSecondary }}>
             It appears as a task on its day, once that week opens.
           </p>
