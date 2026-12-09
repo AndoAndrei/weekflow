@@ -13,6 +13,8 @@ import AuthScreen from './components/AuthScreen';
 import NotificationSetting from './components/NotificationSetting';
 import CalendarView from './components/CalendarView';
 import EventSheet from './components/EventSheet';
+import FeedSetting from './components/FeedSetting';
+import { useFeeds } from './hooks/useFeeds';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import useEvents from './hooks/useEvents';
 import useEventTasks from './hooks/useEventTasks';
@@ -104,11 +106,15 @@ function Planner({ user, onSignOut }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [eventSheet, setEventSheet] = useState(null); // { event, date } or null
   const openNewEvent = useCallback((date) => setEventSheet({ event: null, date }), []);
-  const openEditEvent = useCallback((event) => setEventSheet({ event, date: event.date }), []);
+  const openEditEvent = useCallback((event) => {
+    if (!event.feed) setEventSheet({ event, date: event.date }); // feed items are read only
+  }, []);
+  const feeds = useFeeds(user.uid);
+  const shownEvents = [...events, ...feeds.feedEvents]; // display and search only
 
   // Events shown on a day card. One that already became a task is shown as the task.
   const eventsForDay = (key) =>
-    expandEvents(events, key, key)
+    expandEvents(shownEvents, key, key)
       .filter((e) => !(e.alsoTask && tasks.some((t) => t.id === eventTaskId(e.id, e.occDate))))
       .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || (a.start || '').localeCompare(b.start || ''));
 
@@ -309,6 +315,7 @@ function Planner({ user, onSignOut }) {
               WeekFlow · Synced · {user.email}
             </p>
             <NotificationSetting uid={user.uid} onSendTest={sendTest} />
+            <FeedSetting {...feeds} />
             <button onClick={onSignOut} className="text-center text-xs pb-4" style={{ color: theme.textSecondary }}>
               Sign out
             </button>
@@ -332,7 +339,7 @@ function Planner({ user, onSignOut }) {
 
           {calendarOpen && (
             <CalendarView
-              events={events}
+              events={shownEvents}
               tasks={tasks}
               eventsError={eventsError}
               onClose={() => setCalendarOpen(false)}
