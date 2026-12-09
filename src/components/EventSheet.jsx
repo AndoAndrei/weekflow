@@ -83,7 +83,9 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
   const applyQuick = () => {
     if (!quick.trim()) return;
     const p = parseQuickAdd(quick);
-    setTitle(p.title);
+    if (p.title) setTitle(p.title);
+    if (p.repeat) setRepeat(p.repeat);
+    if (p.remind !== undefined) setRemind(p.remind);
     if (p.found) {
       setDate(p.date);
       setAllDay(p.allDay);
@@ -94,7 +96,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
     }
     setQuick('');
     // Date missing from the line: go to the title so it can be checked
-    if (!p.found) titleRef.current?.focus();
+    if (!p.found && !p.repeat) titleRef.current?.focus();
   };
 
   useEffect(() => {
@@ -322,7 +324,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
             </div>
             {quick.trim() && (
               <p className="text-xs mt-1.5 px-1" style={{ color: theme.textSecondary }}>
-                {quickParsed.found
+                {quickAddPreview(quickParsed)
                   ? `${quickParsed.title} · ${quickAddPreview(quickParsed)}`
                   : 'No date or time found, it will be used as the title.'}
               </p>
