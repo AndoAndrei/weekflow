@@ -54,6 +54,13 @@ function Switch({ on, onChange, label }) {
   );
 }
 
+// End time follows the start by one hour, capped at the end of the day.
+function oneHourAfter(time) {
+  const [h, m] = time.split(':').map(Number);
+  if (h >= 23) return '23:59';
+  return `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export default function EventSheet({ event, defaultDate, onSave, onDelete, onClose }) {
   const theme = useTheme();
   const isDark = useDarkMode();
@@ -365,7 +372,7 @@ export default function EventSheet({ event, defaultDate, onSave, onDelete, onClo
                 value={start}
                 onChange={(e) => {
                   setStart(e.target.value);
-                  if (end < e.target.value) setEnd(e.target.value);
+                  if (e.target.value) setEnd(oneHourAfter(e.target.value));
                 }}
                 className="px-3 py-2 rounded-xl outline-none"
                 style={field}
