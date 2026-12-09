@@ -10,9 +10,11 @@ Live site: https://andoandrei.github.io
 - Unfinished tasks roll over when a new week starts
 - Calendar with Month, Week, Day and List views, plus event search
 - Events with time, all-day option, colour, notes and reminder
-- Quick add: type "Dentist Friday 3pm" and review before saving
-- "Also make it a task" switch on events
-- Push reminders (after adding to the Home Screen)
+- Repeating events: daily, weekly, monthly or yearly, with an optional end date
+- Edit or delete "This event only" or "All events"
+- Quick add: type "Gym every Monday 7am remind me 1 hour before" and review before saving
+- "Also make it a task" switch on events, one task per occurrence for repeats
+- Push reminders (after adding to the Home Screen), the next 14 for each repeating event
 - Backup and Restore of tasks and events as a JSON file
 - Dark mode, swipe-down sheets, CSS-only motion
 
@@ -42,9 +44,11 @@ Firestore, private per user:
 - `users/{uid}/tasks/{taskId}`
 - `users/{uid}/events/{eventId}`
 - `users/{uid}/devices/{id}` (push subscriptions)
-- `reminders/{uid}_{eventId}` (pending reminders)
+- `reminders/{uid}_{eventId}` or `reminders/{uid}_{eventId}_{date}` for repeats (pending reminders)
 
-Backup files are version 3. Versions 1 and 2 still restore.
+A repeating event is stored once, with `repeat`, `repeatUntil`, `skip` (deleted days) and `overrides` (edited days).
+
+Backup files are version 4. Versions 1 to 3 still restore.
 
 ## Development
 ```
@@ -55,4 +59,4 @@ npm run build
 Every push to `main` deploys. Import chrono-node from the main entry (`import { en } from 'chrono-node'`). Bump `CACHE_NAME` in `public/sw.js` to clear the service worker cache.
 
 ## Roadmap
-Next: repeating events with reminders. Later: bank holidays and council waste collection feeds.
+Next: bank holidays and council waste collection feeds.
