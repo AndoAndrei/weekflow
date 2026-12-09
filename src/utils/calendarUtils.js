@@ -184,5 +184,8 @@ export function eventTaskTitle(ev) {
   return !ev.allDay && ev.start ? `${ev.start} ${ev.title}` : ev.title;
 }
 
-export const eventTaskId = (eventId) => `ev_${eventId}`;
+// One-off events: ev_<eventId>. An occurrence of a series: ev_<eventId>_<occurrence date>.
+export const eventTaskId = (eventId, occDate) => (occDate ? `ev_${eventId}_${occDate}` : `ev_${eventId}`);
+/** The event id a task id belongs to (drops the ev_ prefix and any date suffix) */
+export const eventIdOfTask = (taskId) => taskId.slice(3).replace(/_\d{4}-\d{2}-\d{2}$/, '');
 export const isEventTask = (task) => typeof task.id === 'string' && task.id.startsWith('ev_');
