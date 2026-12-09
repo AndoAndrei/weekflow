@@ -11,6 +11,9 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { toDateKey, todayKey } from '../utils/weekUtils';
 import { eventTaskId, eventTaskTitle } from '../utils/calendarUtils';
+import {
+  buildEventTask, dueSeriesTasks, planSeriesTasks, recentDates,
+} from '../utils/eventTaskUtils';
 
 function buildTask(ev) {
   return {
@@ -35,8 +38,24 @@ export default function useEventTasks({
   useEffect(() => {
     if (!eventsReady || !tasksReady) return;
     const today = todayKey();
+    const weekFrom = toDateKey(weekDays[0]);
+    const weekTo = toDateKey(weekDays[6]);
     events.forEach((ev) => {
-      if (!ev.alsoTask || ev.repeat || ev.taskCreated) return;
+      if (ev.repeat) {
+        // A series: one task per occurrence this week that has not had one yet
+        const due = dueSeriesTasks(ev, weekFrom, weekTo, today)
+          .filter((o) => !handled.current.has(`${ev.id}:${o.occDate}`));
+        if (!due.length) return;
+        due.forEach((o) => {
+          handled.current.add(`${ev.id}:${o.occDate}`);
+          upsertEventTask(buildEventTask(o));
+        });
+        patchEvent(ev.id, {
+          tasksCreated: recentDates([...(ev.tasksCreated || []), ...due.map((o) => o.occDate)], today),
+        });
+        return;
+      }
+      if (!ev.alsoTask || ev.taskCreated) return;
       if (!weekKeys.has(ev.date) || ev.date < today) return;
       const mark = `${ev.id}:${ev.date}`;
       if (handled.current.has(mark)) return;
@@ -53,7 +72,27 @@ export default function useEventTasks({
     const inWeek = weekKeys.has(ev.date);
     const next = { ...ev, taskCreated: !!previous?.taskCreated };
 
-    if (!ev.alsoTask || ev.repeat) {
+    if (ev.repeat) {
+      // A series: plan its tasks, and clear any task it had as a one-off
+      removeTaskById(taskId);
+      next.taskCreated = false;
+      const plan = planSeriesTasks(
+        ev, previous, tasks, toDateKey(weekDays[0]), toDateKey(weekDays[6]), todayKey()
+      );
+      plan.upserts.forEach((t) => {
+        handled.current.add(`${ev.id}:${t.id.slice(-10)}`);
+        upsertEventTask(t);
+      });
+      plan.removes.forEach(removeTaskById);
+      next.tasksCreated = plan.tasksCreated;
+      saveEvent(next);
+      return;
+    }
+    // A one-off (it may have been a series before): remove the series tasks
+    tasks.filter((t) => t.id.startsWith(`ev_${ev.id}_`)).forEach((t) => removeTaskById(t.id));
+    if (previous?.repeat) delete next.tasksCreated;
+
+    if (!ev.alsoTask) {
       removeTaskById(taskId);
       next.taskCreated = false;
     } else if (taskExists) {
@@ -78,8 +117,9 @@ export default function useEventTasks({
 
   const deleteEventWithTask = useCallback((id) => {
     removeTaskById(eventTaskId(id));
+    tasks.filter((t) => t.id.startsWith(`ev_${id}_`)).forEach((t) => removeTaskById(t.id));
     deleteEvent(id);
-  }, [removeTaskById, deleteEvent]);
+  }, [tasks, removeTaskById, deleteEvent]);
 
   return { saveEventWithTask, deleteEventWithTask };
 }
