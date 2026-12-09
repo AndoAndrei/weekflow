@@ -17,7 +17,7 @@ import { ConfirmProvider } from './components/ConfirmDialog';
 import useEvents from './hooks/useEvents';
 import useEventTasks from './hooks/useEventTasks';
 import useReminders from './hooks/useReminders';
-import { eventTaskId, isEventTask, expandEvents } from './utils/calendarUtils';
+import { eventTaskId, eventIdOfTask, isEventTask, expandEvents } from './utils/calendarUtils';
 import useTasks from './hooks/useTasks';
 import useDarkMode from './hooks/useDarkMode';
 import { ThemeContext, light, dark } from './theme';
@@ -94,7 +94,7 @@ function Planner({ user, onSignOut }) {
     // Drop untouched event tasks whose event no longer exists, so none are left over
     const ids = new Set(finalEvents.map((e) => e.id));
     const tasksOut = importedTasks.filter(
-      (t) => !(isEventTask(t) && !t.completed && !ids.has(t.id.slice(3)))
+      (t) => !(isEventTask(t) && !t.completed && !ids.has(eventIdOfTask(t.id)))
     );
     restoreTasks(tasksOut);
     setBackupOpen(false);
@@ -109,7 +109,7 @@ function Planner({ user, onSignOut }) {
   // Events shown on a day card. One that already became a task is shown as the task.
   const eventsForDay = (key) =>
     expandEvents(events, key, key)
-      .filter((e) => !(e.alsoTask && !e.repeat && tasks.some((t) => t.id === eventTaskId(e.id))))
+      .filter((e) => !(e.alsoTask && tasks.some((t) => t.id === eventTaskId(e.id, e.occDate))))
       .sort((a, b) => Number(!!b.allDay) - Number(!!a.allDay) || (a.start || '').localeCompare(b.start || ''));
 
   // Offer to import tasks saved on this device before sync existed
