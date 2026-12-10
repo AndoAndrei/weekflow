@@ -167,6 +167,7 @@ export function searchEvents(events, query) {
   const words = (query || '').toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return events.filter((e) => {
+    if (e.feed === 'waste') return false; // bin collections stay out of search
     const text = `${e.title || ''} ${e.notes || ''}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
