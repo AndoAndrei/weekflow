@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { parseCollections } from '../utils/icsUtils';
+import { useBinReminders } from './useBinReminders';
 
 const WASTE_URL = 'https://weekflow-push.old-queen-c1eb.workers.dev/waste?day=';
 const dayKey = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
@@ -54,6 +55,9 @@ function useWaste(day) {
 export function useFeeds(uid) {
   const [wasteDay, setDay] = useState('');
   const waste = useWaste(wasteDay);
+  const [binRemind, setRemind] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  useBinReminders(uid, loaded ? Boolean(wasteDay && binRemind) : null, waste.events);
   const [showHolidays, setShow] = useState(true);
   const [cache, setCache] = useState(readCache);
   const [failed, setFailed] = useState(false);
@@ -63,6 +67,8 @@ export function useFeeds(uid) {
     (snap) => {
       setShow(snap.data()?.holidays !== false);
       setDay(snap.data()?.wasteDay || '');
+      setRemind(snap.data()?.binRemind === true);
+      setLoaded(true);
     },
     () => {},
   ), [uid]);
@@ -105,5 +111,10 @@ export function useFeeds(uid) {
     setDoc(doc(db, 'users', uid, 'settings', 'feeds'), { wasteDay: day }, { merge: true }).catch(() => {});
   };
 
-  return { feedEvents: [...feedEvents, ...waste.events], wasteDay, setWasteDay, wasteFailed: waste.failed, showHolidays, setShowHolidays, failed, updatedAt: cache?.at };
+  const setBinRemind = (on) => {
+    setRemind(on);
+    setDoc(doc(db, 'users', uid, 'settings', 'feeds'), { binRemind: on }, { merge: true }).catch(() => {});
+  };
+
+  return { binRemind, setBinRemind, feedEvents: [...feedEvents, ...waste.events], wasteDay, setWasteDay, wasteFailed: waste.failed, showHolidays, setShowHolidays, failed, updatedAt: cache?.at };
 }
