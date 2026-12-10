@@ -14,6 +14,7 @@ import NotificationSetting from './components/NotificationSetting';
 import CalendarView from './components/CalendarView';
 import EventSheet from './components/EventSheet';
 import FeedSetting from './components/FeedSetting';
+import SettingsSheet from './components/SettingsSheet';
 import { useFeeds } from './hooks/useFeeds';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import useEvents from './hooks/useEvents';
@@ -152,6 +153,7 @@ function Planner({ user, onSignOut }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetDate, setSheetDate] = useState(todayKey());
   const [backupOpen, setBackupOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [showNudge, setShowNudge] = useState(false);
 
   useEffect(() => {
@@ -248,6 +250,18 @@ function Planner({ user, onSignOut }) {
                     <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full" style={{ backgroundColor: theme.delete }} />
                   )}
                 </button>
+                <button
+                  onClick={() => setSettingsOpen(true)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center"
+                  style={{ backgroundColor: theme.surfaceAlt }}
+                  aria-label="Settings"
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke={theme.textSecondary} strokeWidth="1.5" strokeLinecap="round">
+                    <path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" />
+                    <circle cx="9" cy="4.5" r="2" />
+                    <circle cx="7" cy="11.5" r="2" />
+                  </svg>
+                </button>
               </div>
             </div>
 
@@ -314,8 +328,6 @@ function Planner({ user, onSignOut }) {
             <p className="text-center text-xs pt-2" style={{ color: theme.textTertiary }}>
               WeekFlow · Synced · {user.email}
             </p>
-            <NotificationSetting uid={user.uid} onSendTest={sendTest} />
-            <FeedSetting {...feeds} />
             <button onClick={onSignOut} className="text-center text-xs pb-4" style={{ color: theme.textSecondary }}>
               Sign out
             </button>
@@ -326,6 +338,11 @@ function Planner({ user, onSignOut }) {
           {sheetOpen && (
             <AddTaskSheet defaultDate={sheetDate} onAdd={handleAdd} onClose={closeSheet} />
           )}
+
+          <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>
+            <NotificationSetting uid={user.uid} onSendTest={sendTest} />
+            <FeedSetting {...feeds} />
+          </SettingsSheet>
 
           {backupOpen && (
             <BackupSheet
