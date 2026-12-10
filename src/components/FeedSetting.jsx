@@ -1,6 +1,6 @@
 import { useTheme } from '../theme';
 
-export default function FeedSetting({ showHolidays, setShowHolidays, failed, updatedAt, wasteDay, setWasteDay, wasteFailed }) {
+export default function FeedSetting({ showHolidays, setShowHolidays, failed, updatedAt, wasteDay, setWasteDay, wasteFailed, binRemind, setBinRemind }) {
   const theme = useTheme();
   const status = failed
     ? (updatedAt ? 'Could not refresh, showing the saved copy' : 'Could not load')
@@ -23,6 +23,12 @@ export default function FeedSetting({ showHolidays, setShowHolidays, failed, upd
         <option value="fri">Friday</option>
       </select>
     </label>
+    {wasteDay && (
+      <label className="flex items-center justify-between gap-3 text-sm px-4 py-3 rounded-2xl" style={card}>
+        <span>Bin reminder<br /><span className="text-xs" style={{ color: theme.textSecondary }}>19:00 the evening before</span></span>
+        <input type="checkbox" checked={binRemind} onChange={(e) => setBinRemind(e.target.checked)} style={{ width: 22, height: 22 }} />
+      </label>
+    )}
     </>
   );
 }
